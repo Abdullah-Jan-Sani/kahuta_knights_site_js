@@ -24,4 +24,7 @@ jobs:
           exclude: |
             **/.git*
             **/.git*/**
+            **/.github/**
+            **/.htaccess
             **/node_modules/**
+            **/README.md
