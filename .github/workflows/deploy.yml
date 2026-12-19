@@ -20,4 +20,3 @@ jobs:
           username: if0_43155851
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: /htdocs/
-          max-connections: 1
