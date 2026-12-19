@@ -1,0 +1,23 @@
+{
+  "name": "Kahuta Knights Armwrestling",
+  "short_name": "Kahuta Knights",
+  "description": "Tournaments, rankings, registrations, and team updates for Kahuta Knights.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08080a",
+  "theme_color": "#08080a",
+  "icons": [
+    {
+      "src": "/static/images/KahutaKnights.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/images/KahutaKnights.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
