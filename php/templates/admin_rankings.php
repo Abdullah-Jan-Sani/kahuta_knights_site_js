@@ -1,7 +1,7 @@
-<section class="page-hero"><h1>Manage Rankings</h1><p>Add, edit, or remove wrestlers from public rankings.</p>
+<section class="page-hero admin-page-hero"><h1>Manage Rankings</h1><p>Add, edit, or remove wrestlers from public rankings.</p>
 <div class="admin-nav-buttons"><a href="/admin/team_registration" class="btn btn-ghost">Team Registrations</a><a href="/admin/event_registration" class="btn btn-ghost">Event Registrations</a><a href="/admin/events" class="btn btn-ghost">Manage Events</a></div>
 <form action="/admin/logout" method="POST" class="admin-logout-form"><?= csrfField() ?><button type="submit" class="admin-logout-btn">Log out</button></form></section>
-<section class="section">
+<section class="section admin-section admin-rankings-section">
 <?php foreach (flashes() as [$category, $message]): ?><div class="flash <?= h($category) ?>"><?= h($message) ?></div><?php endforeach; ?>
 <div class="form-card"><h3>Add New Category</h3><form action="/admin/rankings/category/add" method="POST" class="admin-inline-form"><?= csrfField() ?><input name="category_name" placeholder="e.g. -90kg Class" required><button class="submit-btn">Add Category</button></form></div>
 <?php foreach ($rankings as $catIndex => $category): ?>

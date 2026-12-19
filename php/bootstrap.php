@@ -9,6 +9,7 @@ const PRIVATE_UPLOAD_DIR = BASE_DIR . '/private_uploads';
 const EVENTS_FILE = BASE_DIR . '/events.json';
 const RANKINGS_FILE = BASE_DIR . '/rankings.json';
 const TEAM_MEMBERS_FILE = BASE_DIR . '/team_members.json';
+const ATHLETE_PROFILES_FILE = BASE_DIR . '/athlete_profiles.json';
 const SETTINGS_FILE = BASE_DIR . '/settings.json';
 const TEAM_REGISTRATIONS_FILE = BASE_DIR . '/team_registrations.csv';
 const EVENT_REGISTRATIONS_FILE = BASE_DIR . '/event_registrations.csv';
@@ -17,6 +18,7 @@ const ONSPOT_ENTRY_FEE = 500;
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 error_reporting(E_ALL);
+date_default_timezone_set('Asia/Karachi');
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('kahuta_knights');
@@ -36,19 +38,44 @@ foreach ([UPLOAD_DIR, PRIVATE_UPLOAD_DIR] as $uploadDirectory) {
     }
 }
 
-foreach (glob(BASE_DIR . '/.env') ?: [] as $envFile) {
-    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        if (str_starts_with(ltrim($line), '#') || !str_contains($line, '=')) continue;
-        [$key, $value] = array_map('trim', explode('=', $line, 2));
-        if (!array_key_exists($key, $_ENV) && getenv($key) === false) {
-            putenv($key . '=' . trim($value, "\"'"));
-            $_ENV[$key] = trim($value, "\"'");
+$envFile = realpath(BASE_DIR . '/.env');
+if ($envFile !== false && is_file($envFile) && is_readable($envFile)) {
+    $envContents = file_get_contents($envFile);
+    if ($envContents !== false) {
+        $envContents = preg_replace('/^\xEF\xBB\xBF/', '', $envContents);
+        foreach (preg_split('/\r\n|\r|\n/', $envContents) as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#')) continue;
+            if (str_starts_with($line, 'export ')) $line = substr($line, 7);
+            if (!str_contains($line, '=')) continue;
+
+            [$key, $value] = array_map('trim', explode('=', $line, 2));
+            if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $key)) continue;
+            if (strlen($value) >= 2 && (($value[0] === '"' && str_ends_with($value, '"')) || ($value[0] === "'" && str_ends_with($value, "'")))) {
+                $value = substr($value, 1, -1);
+            } else {
+                $value = preg_replace('/\s+#.*$/', '', $value);
+            }
+
+            $hostValue = getenv($key);
+            if (($hostValue === false || $hostValue === '') && empty($_ENV[$key])) {
+                $_ENV[$key] = $value;
+                $_SERVER[$key] = $value;
+                if (function_exists('putenv')) putenv($key . '=' . $value);
+            } elseif (!isset($_ENV[$key]) && $hostValue !== false) {
+                $_ENV[$key] = $hostValue;
+            }
         }
     }
 }
 
-$adminPassword = getenv('ADMIN_PASSWORD') ?: '';
+function envValue(string $key, string $fallback = ''): string
+{
+    if (isset($_ENV[$key]) && $_ENV[$key] !== '') return (string)$_ENV[$key];
+    if (isset($_SERVER[$key]) && $_SERVER[$key] !== '') return (string)$_SERVER[$key];
+    $value = getenv($key);
+    return $value === false || $value === '' ? $fallback : $value;
+}
 
 function h(mixed $value): string
 {
@@ -115,14 +142,22 @@ function render(string $view, array $data = []): void
 {
     extract($data, EXTR_SKIP);
     $active = $active ?? '';
-    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $site_url = $protocol . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $site_url = siteBaseUrl();
     $current_year = (int)date('Y');
     $is_admin = isAdmin();
     ob_start();
     require TEMPLATE_DIR . '/' . basename($view);
     $content = ob_get_clean();
     require TEMPLATE_DIR . '/base.php';
+}
+
+function siteBaseUrl(): string
+{
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    $forwardedProto = strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+    $protocol = $https || $forwardedProto === 'https' ? 'https' : 'http';
+    $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    return $protocol . '://' . $host;
 }
 
 function readJsonFile(string $file): array
@@ -166,8 +201,18 @@ function saveEvents(array $events): void
 
 function findNearestTournament(array $events): ?array
 {
+    $timezone = new DateTimeZone('Asia/Karachi');
+    $today = new DateTimeImmutable('today', $timezone);
     foreach ($events as $event) {
-        if (($event['status'] ?? 'Upcoming') === 'Upcoming' && ($event['event_type'] ?? 'tournament') === 'tournament') {
+        if (($event['status'] ?? '') !== 'Upcoming' || ($event['event_type'] ?? '') !== 'tournament') {
+            continue;
+        }
+        $eventDate = parseEventDate(
+            (string)($event['day'] ?? ''),
+            (string)($event['month'] ?? ''),
+            (string)($event['year'] ?? '')
+        );
+        if ($eventDate && $eventDate >= $today) {
             return $event;
         }
     }
@@ -176,8 +221,14 @@ function findNearestTournament(array $events): ?array
 
 function parseEventDate(string $day, string $month, string $year): ?DateTimeImmutable
 {
-    $timestamp = strtotime(trim("$day $month $year"));
-    return $timestamp ? (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone(date_default_timezone_get())) : null;
+    $timezone = new DateTimeZone('Asia/Karachi');
+    $value = trim($day) . ' ' . ucfirst(strtolower(trim($month))) . ' ' . trim($year);
+    $date = DateTimeImmutable::createFromFormat('!j F Y', $value, $timezone);
+    $errors = DateTimeImmutable::getLastErrors();
+    if (!$date || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
+        return null;
+    }
+    return $date;
 }
 
 function loadRankings(): array
@@ -203,6 +254,98 @@ function saveRankings(array $rankings): void
 function loadTeamMembers(): array
 {
     return readJsonFile(TEAM_MEMBERS_FILE);
+}
+
+function athleteSlug(string $name): string
+{
+    $slug = strtolower(trim($name));
+    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
+    return trim((string)$slug, '-') ?: 'athlete';
+}
+
+function athleteNames(): array
+{
+    $names = [];
+    foreach (loadTeamMembers() as $member) {
+        if (!empty($member['name'])) $names[athleteSlug((string)$member['name'])] = (string)$member['name'];
+    }
+    foreach (loadRankings() as $category) {
+        foreach (['rows', 'left_rows'] as $side) {
+            foreach ($category[$side] ?? [] as $row) {
+                if (!empty($row['name'])) $names[athleteSlug((string)$row['name'])] = (string)$row['name'];
+            }
+        }
+    }
+    foreach (readJsonFile(ATHLETE_PROFILES_FILE) as $slug => $profile) {
+        if (!empty($profile['name'])) $names[(string)$slug] = (string)$profile['name'];
+    }
+    return $names;
+}
+
+function athleteProfileData(string $slug): ?array
+{
+    $names = athleteNames();
+    if (!isset($names[$slug])) return null;
+    $name = $names[$slug];
+    $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
+    $saved = $profiles[$slug] ?? [];
+    $member = null;
+    foreach (loadTeamMembers() as $candidate) {
+        if (strcasecmp((string)($candidate['name'] ?? ''), $name) === 0) {
+            $member = $candidate;
+            break;
+        }
+    }
+
+    $currentRankings = [];
+    foreach (loadRankings() as $category) {
+        foreach (['rows' => 'Right', 'left_rows' => 'Left'] as $side => $hand) {
+            foreach ($category[$side] ?? [] as $row) {
+                if (strcasecmp((string)($row['name'] ?? ''), $name) === 0) {
+                    $currentRankings[] = [
+                        'weight_class' => (string)($category['name'] ?? 'Unspecified'),
+                        'hand' => $hand,
+                        'rank' => (int)($row['rank'] ?? 0),
+                    ];
+                }
+            }
+        }
+    }
+
+    $highlights = is_array($saved['highlights'] ?? null) ? $saved['highlights'] : [];
+    foreach (loadEvents() as $event) {
+        $summary = (string)($event['title'] ?? '') . ' ' . (string)($event['description'] ?? '');
+        if (($event['event_type'] ?? '') !== 'super_fight' || stripos($summary, $name) === false) continue;
+        foreach (($event['video_links'] ?? []) as $platform => $url) {
+            if (is_string($url) && filter_var($url, FILTER_VALIDATE_URL)) {
+                $highlights[] = ['label' => ucfirst((string)$platform) . ': ' . (string)($event['title'] ?? 'Match highlight'), 'url' => $url];
+            }
+        }
+    }
+
+    $history = is_array($saved['weight_class_history'] ?? null) ? $saved['weight_class_history'] : [];
+    if (!$history && !empty($member['weight_class'])) $history[] = (string)$member['weight_class'];
+
+    return [
+        'name' => $name,
+        'photo_filename' => (string)($member['photo_filename'] ?? ''),
+        'current_weight_class' => (string)($member['weight_class'] ?? ''),
+        'wins' => isset($saved['wins']) ? (int)$saved['wins'] : null,
+        'losses' => isset($saved['losses']) ? (int)$saved['losses'] : null,
+        'preferred_style' => (string)($saved['preferred_style'] ?? ''),
+        'weight_class_history' => array_values(array_filter($history, 'is_string')),
+        'placements' => is_array($saved['placements'] ?? null) ? $saved['placements'] : [],
+        'rankings' => $currentRankings,
+        'highlights' => $highlights,
+        'slug' => $slug,
+    ];
+}
+
+function saveAthleteProfile(string $slug, array $profile): void
+{
+    $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
+    $profiles[$slug] = $profile;
+    writeJsonFile(ATHLETE_PROFILES_FILE, $profiles);
 }
 
 function saveTeamMembers(array $members): void
@@ -259,6 +402,7 @@ function readCsvFile(string $file): array
         fclose($handle);
         return [];
     }
+    if (isset($headers[0])) $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$headers[0]);
     $rows = [];
     while (($values = fgetcsv($handle, null, ',', '"', '')) !== false) {
         if (count($values) === 1 && $values[0] === '') continue;
@@ -313,6 +457,46 @@ function appendCsvRow(string $file, array $headers, array $row): void
     }
     flock($handle, LOCK_UN);
     fclose($handle);
+}
+
+function eventRegistrationHeaders(): array
+{
+    return [
+        'Timestamp', 'Full Name', 'Phone', 'Team Name', 'Email', 'Age', 'Weight',
+        'Screenshot File', 'Event Title', 'Status', 'Pass ID', 'Checked In',
+        'Weigh-in Weight', 'Weigh-in Notes',
+    ];
+}
+
+function readCsvHeaders(string $file): array
+{
+    if (!is_file($file)) return [];
+    $handle = fopen($file, 'r');
+    if (!$handle) throw new RuntimeException('Unable to read registration data.');
+    $headers = fgetcsv($handle, null, ',', '"', '');
+    fclose($handle);
+    if (!is_array($headers)) return [];
+    if (isset($headers[0])) $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$headers[0]);
+    return $headers;
+}
+
+function ensureCsvHeaders(string $file, array $requiredHeaders): array
+{
+    $existingHeaders = readCsvHeaders($file);
+    if (!$existingHeaders) {
+        writeCsvFile($file, $requiredHeaders, []);
+        return $requiredHeaders;
+    }
+    $headers = array_values(array_unique(array_merge($existingHeaders, $requiredHeaders)));
+    if ($headers !== $existingHeaders) writeCsvFile($file, $headers, readCsvFile($file));
+    return $headers;
+}
+
+function appendCsvRecord(string $file, array $requiredHeaders, array $record): void
+{
+    $headers = ensureCsvHeaders($file, $requiredHeaders);
+    $values = array_map(static fn(string $header): mixed => $record[$header] ?? '', $headers);
+    appendCsvRow($file, $headers, $values);
 }
 
 function secureFilename(string $name): string
@@ -449,8 +633,8 @@ function handleAdminAccess(): void
     $target = trim((string)($_POST['target'] ?? $_GET['target'] ?? 'events'));
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $password = (string)($_POST['password'] ?? '');
-        $configured = getenv('ADMIN_PASSWORD');
-        if ($configured !== false && $configured !== '' && hash_equals($configured, $password)) {
+        $configured = envValue('ADMIN_PASSWORD');
+        if ($configured !== '' && hash_equals($configured, $password)) {
             session_regenerate_id(true);
             $_SESSION['admin_authenticated'] = true;
             redirect(match ($target) {
@@ -460,7 +644,12 @@ function handleAdminAccess(): void
                 default => '/admin/event_registration',
             });
         }
-        flash('Incorrect password. Please try again.', 'error');
+        flash(
+            $configured === ''
+                ? 'Admin password is not configured. Check that the exact file htdocs/.env contains ADMIN_PASSWORD=your_password.'
+                : 'Incorrect password. Please try again.',
+            'error'
+        );
     }
     render('admin_access.php', ['active' => 'admin', 'target' => $target]);
 }
@@ -528,8 +717,19 @@ function handleRegistrationSubmit(): void
             flash('Registration was saved, but the notification email could not be sent.', 'warning');
         }
     } else {
-        $headers = ['Timestamp', 'Full Name', 'Phone', 'Team Name', 'Email', 'Age', 'Weight', 'Screenshot File'];
-        appendCsvRow(EVENT_REGISTRATIONS_FILE, $headers, [$timestamp, $fullName, $phone, $teamName, $email, $age, $weight, $storedFilename]);
+        $nearestTournament = findNearestTournament(loadEvents());
+        appendCsvRecord(EVENT_REGISTRATIONS_FILE, eventRegistrationHeaders(), [
+            'Timestamp' => $timestamp,
+            'Full Name' => $fullName,
+            'Phone' => $phone,
+            'Team Name' => $teamName,
+            'Email' => $email,
+            'Age' => $age,
+            'Weight' => $weight,
+            'Screenshot File' => $storedFilename,
+            'Event Title' => (string)($nearestTournament['title'] ?? 'Tournament registration'),
+            'Status' => 'Pending',
+        ]);
     }
     flash('Registration submitted successfully!', 'success');
     redirect($back);
@@ -537,7 +737,7 @@ function handleRegistrationSubmit(): void
 
 function sendAdminRegistrationEmail(string $fullName, string $email, string $phone, string $age, string $weight): bool
 {
-    $recipient = getenv('ADMIN_EMAIL') ?: 'abdullahjan.siraj@gmail.com';
+    $recipient = envValue('ADMIN_EMAIL', 'abdullahjan.siraj@gmail.com');
     $subject = "New Team Join Request: {$fullName}";
     $body = "New Team Registration Request\n\n"
         . "Full Name: {$fullName}\nEmail: {$email}\nPhone: {$phone}\nAge: {$age}\nWeight: {$weight}\n";
@@ -767,8 +967,12 @@ function renderAdminRegistrations(string $type): void
             'columns' => $columns,
         ]);
     } else {
+        ensureCsvHeaders(EVENT_REGISTRATIONS_FILE, eventRegistrationHeaders());
+        $columns = [
+            'Timestamp', 'Full Name', 'Phone', 'Team Name', 'Email', 'Age', 'Weight',
+            'Screenshot File', 'Event Title', 'Status', 'Checked In', 'Weigh-in Weight',
+        ];
         $rows = readCsvFile(EVENT_REGISTRATIONS_FILE);
-        $columns = ['Timestamp', 'Full Name', 'Phone', 'Team Name', 'Email', 'Age', 'Weight', 'Screenshot File'];
         render('admin_registration.php', [
             'active' => 'admin',
             'admin_tab' => 'event_registration',
@@ -779,6 +983,169 @@ function renderAdminRegistrations(string $type): void
             'columns' => $columns,
         ]);
     }
+}
+
+function findEventRegistrationByPass(string $token): ?array
+{
+    if ($token === '') return null;
+    foreach (readCsvFile(EVENT_REGISTRATIONS_FILE) as $index => $row) {
+        $storedToken = (string)($row['Pass ID'] ?? '');
+        if ($storedToken !== '' && hash_equals($storedToken, $token)) {
+            return ['index' => $index, 'row' => $row];
+        }
+    }
+    return null;
+}
+
+function handleEventRegistrationAction(): void
+{
+    $index = (int)($_POST['row_index'] ?? -1);
+    $action = (string)($_POST['action'] ?? '');
+    $headers = ensureCsvHeaders(EVENT_REGISTRATIONS_FILE, eventRegistrationHeaders());
+    $rows = readCsvFile(EVENT_REGISTRATIONS_FILE);
+    if (!isset($rows[$index])) {
+        flash('Event registration not found.', 'error');
+        redirect('/admin/event_registration');
+    }
+
+    $row = &$rows[$index];
+    $name = (string)($row['Full Name'] ?? 'Athlete');
+    $email = trim((string)($row['Email'] ?? ''));
+    $passUrl = '';
+    if ($action === 'approve') {
+        $row['Status'] = 'Approved';
+        if (empty($row['Pass ID'])) {
+            do {
+                $token = bin2hex(random_bytes(24));
+                $collision = false;
+                foreach ($rows as $otherIndex => $otherRow) {
+                    if ($otherIndex !== $index && ($otherRow['Pass ID'] ?? '') === $token) {
+                        $collision = true;
+                        break;
+                    }
+                }
+            } while ($collision);
+            $row['Pass ID'] = $token;
+        }
+        $passUrl = siteBaseUrl() . '/pass?token=' . rawurlencode((string)$row['Pass ID']);
+    } elseif ($action === 'reject') {
+        $row['Status'] = 'Rejected';
+        $row['Pass ID'] = '';
+        $row['Checked In'] = '';
+        $row['Weigh-in Weight'] = '';
+        $row['Weigh-in Notes'] = '';
+    } else {
+        flash('Invalid event registration action.', 'error');
+        redirect('/admin/event_registration');
+    }
+
+    writeCsvFile(EVENT_REGISTRATIONS_FILE, $headers, $rows);
+    if ($action === 'approve') {
+        flash("{$name} approved. The unique entry pass is ready.", 'success');
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $subject = 'Your Kahuta Knights Tournament Entry Pass';
+            $body = "Hello {$name},\n\nYour tournament registration is approved.\n"
+                . "Show this digital pass at event check-in:\n{$passUrl}\n\n"
+                . "Keep the link private; it is unique to your registration.";
+            $mailHeaders = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+            if (!mail($email, $subject, $body, $mailHeaders)) {
+                flash('Approval was saved, but the entry-pass email could not be sent.', 'warning');
+            }
+        } else {
+            flash('No valid email address is recorded; share the pass link from the admin list.', 'warning');
+        }
+    } else {
+        flash("{$name}'s event registration was rejected.", 'success');
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $body = "Hello {$name},\n\nYour Kahuta Knights tournament registration was not approved. "
+                . "Please contact the organizers if you need more information.";
+            $mailHeaders = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+            if (!mail($email, 'Update on your Kahuta Knights Tournament Registration', $body, $mailHeaders)) {
+                flash('Rejection was saved, but the notification email could not be sent.', 'warning');
+            }
+        }
+    }
+    redirect('/admin/event_registration');
+}
+
+function handleEventCheckIn(): void
+{
+    $token = trim((string)($_POST['pass_id'] ?? $_GET['token'] ?? ''));
+    $match = findEventRegistrationByPass($token);
+    if (!$match || ($match['row']['Status'] ?? '') !== 'Approved') {
+        flash('Approved entry pass not found.', 'error');
+        redirect('/admin/event_registration');
+    }
+
+    $headers = ensureCsvHeaders(EVENT_REGISTRATIONS_FILE, eventRegistrationHeaders());
+    $rows = readCsvFile(EVENT_REGISTRATIONS_FILE);
+    $index = (int)$match['index'];
+    if (!isset($rows[$index]) || !hash_equals((string)($rows[$index]['Pass ID'] ?? ''), $token)) {
+        flash('Entry pass could not be verified. Reload the registration list.', 'error');
+        redirect('/admin/event_registration');
+    }
+    $weighIn = trim((string)($_POST['weigh_in_weight'] ?? ''));
+    if ($weighIn !== '' && (!is_numeric($weighIn) || (float)$weighIn <= 0 || (float)$weighIn > 500)) {
+        flash('Enter a valid weigh-in weight in kilograms.', 'error');
+        redirect('/admin/check-in?token=' . rawurlencode($token));
+    }
+
+    if (empty($rows[$index]['Checked In'])) $rows[$index]['Checked In'] = date('Y-m-d H:i:s');
+    if ($weighIn !== '') $rows[$index]['Weigh-in Weight'] = $weighIn;
+    $rows[$index]['Weigh-in Notes'] = trim((string)($_POST['weigh_in_notes'] ?? ''));
+    writeCsvFile(EVENT_REGISTRATIONS_FILE, $headers, $rows);
+    flash('Check-in and weigh-in details saved.', 'success');
+    redirect('/admin/check-in?token=' . rawurlencode($token));
+}
+
+function saveAthleteProfileFromPost(): void
+{
+    $slug = (string)($_POST['slug'] ?? '');
+    $profilePage = athleteProfileData($slug);
+    if (!$profilePage) {
+        flash('Athlete profile not found.', 'error');
+        redirect('/admin/rankings');
+    }
+    $winsInput = trim((string)($_POST['wins'] ?? ''));
+    $lossesInput = trim((string)($_POST['losses'] ?? ''));
+    foreach (['Wins' => $winsInput, 'Losses' => $lossesInput] as $label => $value) {
+        if ($value !== '' && (!ctype_digit($value) || (int)$value > 10000)) {
+            flash($label . ' must be a whole number or blank.', 'error');
+            redirect('/admin/athlete?slug=' . rawurlencode($slug));
+        }
+    }
+
+    $style = trim((string)($_POST['preferred_style'] ?? ''));
+    if (!in_array($style, ['', 'Hook', 'Top Roll', 'Press', 'Other'], true)) {
+        flash('Choose a valid preferred style.', 'error');
+        redirect('/admin/athlete?slug=' . rawurlencode($slug));
+    }
+
+    $lines = static function (string $input): array {
+        return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $input) ?: []), static fn(string $line): bool => $line !== ''));
+    };
+    $highlights = [];
+    foreach ($lines((string)($_POST['highlights'] ?? '')) as $line) {
+        $parts = array_map('trim', explode('|', $line, 2));
+        if (count($parts) !== 2 || !filter_var($parts[1], FILTER_VALIDATE_URL) || !in_array(strtolower((string)parse_url($parts[1], PHP_URL_SCHEME)), ['http', 'https'], true)) {
+            flash('Each highlight must be entered as Label | https://link.', 'error');
+            redirect('/admin/athlete?slug=' . rawurlencode($slug));
+        }
+        $highlights[] = ['label' => $parts[0], 'url' => $parts[1]];
+    }
+    $history = $lines((string)($_POST['weight_class_history'] ?? ''));
+    $profile = [
+        'name' => $profilePage['name'],
+        'wins' => $winsInput === '' ? null : (int)$winsInput,
+        'losses' => $lossesInput === '' ? null : (int)$lossesInput,
+        'preferred_style' => $style,
+        'weight_class_history' => $history,
+        'placements' => $lines((string)($_POST['placements'] ?? '')),
+        'highlights' => $highlights,
+    ];
+    saveAthleteProfile($slug, $profile);
+    flash('Athlete profile updated.', 'success');
+    redirect('/athlete/' . rawurlencode($slug));
 }
 
 function handleTeamRegistrationAction(): void

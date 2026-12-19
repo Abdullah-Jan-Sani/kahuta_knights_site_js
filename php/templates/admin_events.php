@@ -1,7 +1,7 @@
-<section class="page-hero"><h1>Manage Events</h1><p>Add, edit, or remove tournaments and super fights.</p>
+<section class="page-hero admin-page-hero"><h1>Manage Events</h1><p>Add, edit, or remove tournaments and super fights.</p>
 <div class="admin-nav-buttons"><a href="/admin/team_registration" class="btn btn-ghost">Team Registrations</a><a href="/admin/event_registration" class="btn btn-ghost">Event Registrations</a><a href="/admin/rankings" class="btn btn-ghost">Manage Rankings</a></div>
 <form action="/admin/logout" method="POST" class="admin-logout-form"><?= csrfField() ?><button type="submit" class="admin-logout-btn">Log out</button></form></section>
-<section class="section">
+<section class="section admin-section admin-events-section">
 <?php foreach (flashes() as [$category, $message]): ?><div class="flash <?= h($category) ?>"><?= h($message) ?></div><?php endforeach; ?>
 <div class="form-card">
   <h3>Tournament Registration Deadline</h3>

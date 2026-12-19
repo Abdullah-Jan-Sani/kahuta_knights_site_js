@@ -1609,3 +1609,766 @@ img {
 }
 
 /* Slightly stronger original card transitions are overridden by later rules */
+
+/* ---------- Events calendar ---------- */
+
+.events-section {
+  padding-top: 30px;
+}
+
+.events-list-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.24);
+}
+
+.events-list-heading .eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.events-list-heading h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+}
+
+.events-total {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  color: var(--gold-bright);
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.timeline {
+  gap: 4px;
+}
+
+.timeline-item {
+  grid-template-columns: 76px 24px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: stretch;
+}
+
+.timeline-date {
+  align-self: start;
+  margin-top: 18px;
+  padding: 10px 5px;
+  background: rgba(12, 12, 12, 0.84);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 10px;
+}
+
+.date-day {
+  font-size: 30px;
+}
+
+.date-month,
+.date-year {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.date-year {
+  margin-top: 3px;
+}
+
+.timeline-connector::after {
+  top: 28px;
+  z-index: 1;
+}
+
+.timeline-card {
+  min-width: 0;
+  margin-bottom: 18px;
+  padding: 22px 24px;
+  background: linear-gradient(145deg, rgba(22, 22, 22, 0.96), rgba(11, 11, 11, 0.94));
+  border-color: rgba(212, 175, 55, 0.22);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+.timeline-item:not(.is-past) .timeline-card {
+  border-left: 3px solid var(--gold);
+}
+
+.timeline-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.timeline-card h3 {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.event-type-tag {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 10px 6px;
+  padding: 3px 9px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.timeline-card p {
+  max-width: 760px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.timeline-card p.timeline-location {
+  color: var(--gold);
+}
+
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.event-actions .btn {
+  padding: 10px 16px;
+  font-size: 12px;
+}
+
+.events-empty {
+  padding: 36px 24px;
+  text-align: center;
+  background: var(--panel-soft);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  border-radius: 14px;
+}
+
+.events-empty h3 {
+  margin: 0 0 8px;
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+}
+
+.events-empty p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---------- Admin workspace ---------- */
+
+.admin-page-hero {
+  max-width: 1180px;
+  padding-bottom: 12px;
+}
+
+.admin-page-hero > p {
+  line-height: 1.6;
+}
+
+.admin-page-hero .admin-nav-buttons {
+  gap: 10px;
+  margin: 24px 0 10px;
+}
+
+.admin-page-hero .admin-nav-buttons .btn {
+  min-width: 170px;
+  padding: 11px 16px;
+  font-size: 12px;
+}
+
+.admin-section {
+  max-width: 1180px;
+  padding-top: 24px;
+}
+
+.admin-section > .form-card,
+.admin-section > .admin-event-row,
+.admin-section > .admin-collapsible {
+  margin-bottom: 20px;
+}
+
+.admin-section h3,
+.admin-section h2 {
+  overflow-wrap: anywhere;
+}
+
+.admin-section .form-card {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+}
+
+.admin-section input[type="text"],
+.admin-section input[type="number"],
+.admin-section input[type="date"],
+.admin-section input[type="url"],
+.admin-section input[type="file"],
+.admin-section select,
+.admin-section textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 8px;
+  font: 14px var(--font-body);
+}
+
+.admin-section input[type="file"] {
+  padding: 8px;
+}
+
+.admin-section input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 7px 10px;
+  color: #1a1400;
+  background: var(--gold-bright);
+  border: 0;
+  border-radius: 5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-section select option {
+  color: var(--text);
+  background: var(--panel);
+}
+
+.admin-event-form {
+  display: grid;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.admin-event-form .form-row {
+  align-items: flex-start;
+}
+
+.admin-deadline-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  max-width: 560px;
+  margin-top: 18px;
+}
+
+.admin-deadline-form input[type="date"] {
+  flex: 1;
+}
+
+.admin-deadline-form .submit-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
+.admin-collapsible {
+  overflow: hidden;
+}
+
+.admin-collapsible-summary {
+  padding: 13px 15px;
+  color: var(--gold-bright);
+  background: rgba(212, 175, 55, 0.07);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.admin-collapsible[open] > .admin-collapsible-summary {
+  margin-bottom: 20px;
+  border-color: rgba(212, 175, 55, 0.5);
+}
+
+.admin-event-row {
+  padding: 22px;
+}
+
+.admin-event-summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.admin-event-summary > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-event-summary h3 {
+  margin: 0 0 6px;
+}
+
+.admin-event-summary p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.admin-poster-thumb {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  object-fit: cover;
+  border: 1px solid rgba(212, 175, 55, 0.36);
+  border-radius: 8px;
+}
+
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 12px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  font: 600 12px var(--font-body);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.admin-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.admin-btn-delete {
+  color: #ffb6b6;
+  background: rgba(255, 90, 90, 0.1);
+  border-color: rgba(255, 107, 107, 0.35);
+}
+
+.admin-btn-delete:hover {
+  background: rgba(255, 90, 90, 0.2);
+}
+
+.admin-btn-save {
+  color: #c9f3ce;
+  background: rgba(76, 175, 80, 0.12);
+  border-color: rgba(76, 175, 80, 0.35);
+}
+
+.admin-btn-save:hover {
+  background: rgba(76, 175, 80, 0.22);
+}
+
+.admin-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.admin-inline-form input[type="text"] {
+  flex: 1;
+}
+
+.admin-inline-form .submit-btn,
+.admin-section .submit-btn {
+  min-height: 42px;
+  padding: 10px 18px;
+}
+
+.admin-ranking-block {
+  padding: 22px;
+  background: var(--panel-soft);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 14px;
+}
+
+.admin-ranking-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.admin-ranking-header .ranking-category {
+  flex: 1;
+  margin: 0;
+}
+
+.admin-ranking-block .rankings-grid {
+  align-items: start;
+  gap: 20px;
+}
+
+.admin-ranking-block .arm-ranking {
+  min-width: 0;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(212, 175, 55, 0.15);
+  border-radius: 10px;
+}
+
+.admin-ranking-block .ranking-table {
+  display: block;
+  overflow-x: auto;
+  border: 1px solid rgba(212, 175, 55, 0.16);
+}
+
+.admin-ranking-block .ranking-table th,
+.admin-ranking-block .ranking-table td {
+  padding: 9px 10px;
+  white-space: nowrap;
+}
+
+.admin-ranking-block .ranking-table input[type="number"] {
+  width: 72px;
+}
+
+.admin-ranking-block .ranking-table input[type="text"] {
+  min-width: 140px;
+}
+
+.admin-ranking-block .ranking-table select {
+  min-width: 94px;
+}
+
+.admin-registrations-section .table-card {
+  padding: 0;
+}
+
+.admin-registrations-section .table {
+  min-width: 720px;
+}
+
+.admin-registrations-section .table th {
+  background: rgba(212, 175, 55, 0.07);
+}
+
+.admin-registrations-section .table td {
+  vertical-align: middle;
+}
+
+.admin-registrations-section .table td:last-child {
+  min-width: 220px;
+}
+
+.admin-registrations-section .table td form {
+  display: inline-flex !important;
+  margin: 2px;
+}
+
+.admin-registrations-section .table td .btn {
+  min-width: 74px;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+@media (max-width: 700px) {
+  .events-list-heading {
+    align-items: flex-start;
+  }
+
+  .timeline-item {
+    grid-template-columns: 58px 14px minmax(0, 1fr);
+    column-gap: 6px;
+  }
+
+  .timeline-date {
+    padding: 8px 3px;
+  }
+
+  .date-day {
+    font-size: 24px;
+  }
+
+  .date-month,
+  .date-year {
+    font-size: 9px;
+    letter-spacing: 0.5px;
+  }
+
+  .timeline-card {
+    padding: 16px;
+  }
+
+  .timeline-card-heading {
+    display: block;
+  }
+
+  .admin-section {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .admin-deadline-form,
+  .admin-inline-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-deadline-form .submit-btn,
+  .admin-inline-form .submit-btn {
+    width: 100%;
+  }
+
+  .admin-event-summary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+.team-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.profile-card-cta {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.wrestler-name {
+  color: inherit;
+  text-decoration-color: rgba(212, 175, 55, 0.55);
+  text-underline-offset: 3px;
+}
+
+.wrestler-name:hover,
+.profile-list a:hover {
+  color: var(--gold-bright);
+}
+
+.athlete-profile-section,
+.pass-section {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.athlete-profile-card,
+.entry-pass-card {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 16px;
+  background: var(--panel-soft);
+}
+
+.athlete-profile-photo {
+  width: 100%;
+  max-width: 210px;
+  aspect-ratio: 1;
+  border: 3px solid var(--gold-bright);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.athlete-profile-placeholder {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--gold-bright), var(--gold-dim));
+  color: #1a1400;
+  font-family: var(--font-display);
+  font-size: 72px;
+}
+
+.athlete-profile-summary h2,
+.entry-pass-details h2 {
+  margin-top: 0;
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+}
+
+.athlete-record {
+  display: flex;
+  gap: 24px;
+  margin: 22px 0;
+  flex-wrap: wrap;
+}
+
+.athlete-record span {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.athlete-record strong {
+  color: var(--text);
+  font-size: 20px;
+}
+
+.athlete-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.athlete-profile-grid .form-card h2 {
+  margin-top: 0;
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+
+.profile-list {
+  display: grid;
+  gap: 10px;
+  padding-left: 20px;
+}
+
+.profile-list a {
+  color: var(--text);
+}
+
+.athlete-admin-section .form-card,
+.check-in-card {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.athlete-admin-section label,
+.check-in-card label {
+  display: grid;
+  gap: 7px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.field-help {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.pass-eyebrow {
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.entry-pass-qr-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.entry-pass-qr {
+  display: grid;
+  min-width: 208px;
+  min-height: 208px;
+  place-items: center;
+  padding: 8px;
+  border-radius: 10px;
+  background: #fff;
+  color: #333;
+  font-size: 12px;
+}
+
+.entry-pass-qr img,
+.entry-pass-qr canvas {
+  max-width: 100%;
+}
+
+.pass-admin-action {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.registration-actions {
+  min-width: 190px;
+}
+
+.registration-actions .btn {
+  display: inline-flex;
+  justify-content: center;
+  margin: 3px 0;
+}
+
+.registration-actions form {
+  margin: 4px 0;
+}
+
+@media (max-width: 650px) {
+  .athlete-profile-card,
+  .entry-pass-card {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 22px;
+  }
+
+  .athlete-profile-summary {
+    width: 100%;
+  }
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .whatsapp-float,
+  .page-hero,
+  .pass-admin-action,
+  .entry-pass-details .btn {
+    display: none !important;
+  }
+
+  body,
+  .entry-pass-card {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .entry-pass-card {
+    border: 2px solid #111;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .admin-event-summary > div {
+    flex-basis: calc(100% - 88px);
+  }
+
+  .admin-ranking-block {
+    padding: 14px;
+  }
+
+  .admin-ranking-block .arm-ranking {
+    padding: 10px;
+  }
+}

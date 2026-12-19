@@ -2,27 +2,27 @@
   <h1>Events</h1><p>Tournaments, trials, and training camps on the Kahuta Knights calendar.</p>
   <?php if ($is_admin): ?><p><a href="/admin/events">Manage Events</a></p><?php endif; ?>
 </section>
-<?php if ($nearest_tournament): ?>
-<section class="section">
-  <div class="registration-panel">
-    <div class="registration-panel-info">
-      <span class="status-badge status-upcoming">Registration Open</span>
-      <h2><?= h($nearest_tournament['title']) ?></h2>
-      <p class="timeline-location">📍 <?= h($nearest_tournament['location']) ?> · <?= h($nearest_tournament['day']) ?> <?= h($nearest_tournament['month']) ?> <?= h($nearest_tournament['year']) ?></p>
-      <p><?= h($nearest_tournament['description']) ?></p>
-    </div>
-    <div class="registration-panel-action"><a href="/register-event" class="btn btn-primary">Register for Tournament</a></div>
+<section class="section events-section">
+  <div class="events-list-heading">
+    <div><span class="eyebrow">On the calendar</span><h2>Events &amp; Championships</h2></div>
+    <span class="events-total"><?= count($events) ?> <?= count($events) === 1 ? 'event' : 'events' ?></span>
   </div>
-</section>
-<?php endif; ?>
-<section class="section"><div class="timeline">
+  <?php if (!$events): ?>
+    <div class="events-empty"><h3>No events announced yet</h3><p>Check back soon for the next Kahuta Knights event.</p></div>
+  <?php else: ?>
+  <div class="timeline">
 <?php foreach ($events as $index => $event): ?>
   <div class="timeline-item <?= ($event['status'] ?? '') === 'Completed' ? 'is-past' : '' ?>">
-    <div class="timeline-date"><span class="date-day"><?= h($event['day']) ?></span><span class="date-month"><?= h($event['month']) ?> <?= h($event['year']) ?></span></div>
+    <div class="timeline-date"><span class="date-day"><?= h($event['day']) ?></span><span class="date-month"><?= h($event['month']) ?></span><span class="date-year"><?= h($event['year']) ?></span></div>
     <div class="timeline-connector"></div>
     <div class="timeline-card">
-      <span class="status-badge <?= ($event['status'] ?? '') === 'Completed' ? 'status-past' : 'status-upcoming' ?>"><?= h($event['status']) ?></span>
-      <h3><?= h($event['title']) ?></h3>
+      <div class="timeline-card-heading">
+        <div>
+          <span class="status-badge <?= ($event['status'] ?? '') === 'Completed' ? 'status-past' : 'status-upcoming' ?>"><?= h($event['status']) ?></span>
+          <span class="event-type-tag"><?= ($event['event_type'] ?? '') === 'super_fight' ? 'Super Fight' : 'Tournament' ?></span>
+          <h3><?= h($event['title']) ?></h3>
+        </div>
+      </div>
       <p class="timeline-location">📍 <?= h($event['location']) ?></p>
       <p><?= h($event['description']) ?></p>
       <div class="event-actions">
@@ -42,4 +42,6 @@
     </div>
   </div>
 <?php endforeach; ?>
-</div></section>
+  </div>
+  <?php endif; ?>
+</section>

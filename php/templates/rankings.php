@@ -25,7 +25,7 @@
               <td class="name-col">
                 <?php if (($row['move'] ?? 'none') === 'up'): ?><span class="rank-arrow up-arrow">▲</span><?php endif; ?>
                 <?php if (($row['move'] ?? 'none') === 'down'): ?><span class="rank-arrow down-arrow">▼</span><?php endif; ?>
-                <span class="wrestler-name"><?= h($row['name']) ?></span>
+                <a class="wrestler-name" href="/athlete/<?= rawurlencode(athleteSlug((string)$row['name'])) ?>"><?= h($row['name']) ?></a>
               </td>
             </tr>
           <?php endforeach; ?>

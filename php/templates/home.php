@@ -36,13 +36,16 @@
     const countdown = document.getElementById('tournament-countdown');
     if (!countdown || !countdown.dataset.countdown) return;
     const target = new Date(countdown.dataset.countdown).getTime();
+    if (!Number.isFinite(target)) return;
     const ids = ['countdown-days','countdown-hours','countdown-minutes','countdown-seconds'];
     const fields = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
+    let timer;
     function update() {
-      let remaining = target - Date.now();
+      const remaining = target - Date.now();
       if (remaining <= 0) {
         document.getElementById('countdown-grid').innerHTML = '<div class="countdown-live">TOURNAMENT LIVE NOW</div>';
         document.getElementById('countdown-status').textContent = 'LIVE';
+        clearInterval(timer);
         return;
       }
       const total = Math.floor(remaining / 1000);
@@ -52,7 +55,7 @@
       fields['countdown-seconds'].textContent = String(total % 60).padStart(2, '0');
     }
     update();
-    setInterval(update, 1000);
+    if (target > Date.now()) timer = setInterval(update, 1000);
   })();
 </script>
 <?php endif; ?>

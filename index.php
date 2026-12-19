@@ -6,6 +6,10 @@ require_once __DIR__ . '/php/bootstrap.php';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = rtrim($path, '/') ?: '/';
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+if ($method === 'GET' && preg_match('#^/athlete/([a-z0-9-]+)$#', $path, $matches)) {
+    $_GET['slug'] = $matches[1];
+    $path = '/athlete-profile';
+}
 
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
@@ -64,6 +68,36 @@ try {
             ]);
             break;
 
+        case 'GET /athlete-profile':
+            $profile = athleteProfileData((string)($_GET['slug'] ?? ''));
+            if (!$profile) {
+                http_response_code(404);
+                render('not_found.php', ['page_title' => 'Athlete Not Found']);
+                break;
+            }
+            render('athlete_profile.php', [
+                'active' => 'team',
+                'profile' => $profile,
+                'page_title' => $profile['name'] . ' | Kahuta Knights Athlete Profile',
+                'og_title' => $profile['name'] . ' | Kahuta Knights',
+                'og_description' => 'Athlete profile, rankings, record, and highlights for ' . $profile['name'] . '.',
+            ]);
+            break;
+
+        case 'GET /pass':
+            $match = findEventRegistrationByPass(trim((string)($_GET['token'] ?? '')));
+            if (!$match || ($match['row']['Status'] ?? '') !== 'Approved') {
+                http_response_code(404);
+                render('pass.php', ['pass' => null, 'page_title' => 'Entry Pass Not Found']);
+                break;
+            }
+            render('pass.php', [
+                'pass' => $match['row'],
+                'pass_url' => siteBaseUrl() . '/pass?token=' . rawurlencode((string)$match['row']['Pass ID']),
+                'page_title' => 'Tournament Entry Pass | Kahuta Knights',
+            ]);
+            break;
+
         case 'GET /contact':
             render('contact.php', ['active' => 'contact']);
             break;
@@ -111,6 +145,23 @@ try {
         case 'GET /admin/rankings':
             requireAdmin();
             render('admin_rankings.php', ['active' => 'admin', 'rankings' => loadRankings()]);
+            break;
+
+        case 'GET /admin/athlete':
+            requireAdmin();
+            $slug = (string)($_GET['slug'] ?? '');
+            $profile = athleteProfileData($slug);
+            if (!$profile) {
+                http_response_code(404);
+                render('not_found.php', ['page_title' => 'Athlete Not Found']);
+                break;
+            }
+            render('admin_athlete.php', ['active' => 'admin', 'profile' => $profile]);
+            break;
+
+        case 'POST /admin/athlete':
+            requireAdmin();
+            saveAthleteProfileFromPost();
             break;
 
         case 'POST /admin/rankings/category/add':
@@ -191,6 +242,25 @@ try {
         case 'GET /admin/event_registration':
             requireAdmin();
             renderAdminRegistrations('event');
+            break;
+
+        case 'POST /admin/event_registration/action':
+            requireAdmin('event_registration');
+            handleEventRegistrationAction();
+            break;
+
+        case 'GET /admin/check-in':
+            requireAdmin('event_registration');
+            $match = findEventRegistrationByPass(trim((string)($_GET['token'] ?? '')));
+            render('admin_check_in.php', [
+                'active' => 'admin',
+                'registration' => $match && ($match['row']['Status'] ?? '') === 'Approved' ? $match['row'] : null,
+            ]);
+            break;
+
+        case 'POST /admin/check-in':
+            requireAdmin('event_registration');
+            handleEventCheckIn();
             break;
 
         case 'GET /admin/upload':
