@@ -19,4 +19,9 @@ jobs:
           server: ftpupload.net
           username: if0_43155851
           password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
           server-dir: /htdocs/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
