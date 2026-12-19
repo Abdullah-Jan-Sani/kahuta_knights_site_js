@@ -11,6 +11,7 @@
 <?php else: ?>
   <?php if (($form_type === 'event') && !empty($registration_deadline)): ?><div class="deadline-notice">Online registration closes on <strong><?= h($registration_deadline) ?></strong>.</div><?php endif; ?>
   <form action="/submit" method="POST" enctype="multipart/form-data">
+    <?= csrfField() ?>
     <input type="hidden" name="form_type" value="<?= h($form_type) ?>">
     <div class="form-row">
       <div class="form-group"><label for="full_name">Full Name *</label><input id="full_name" name="full_name" required></div>

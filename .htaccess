@@ -1,6 +1,18 @@
 DirectoryIndex index.php
+Options -Indexes
 
 RewriteEngine On
+
+# Route upload access through PHP so payment proofs can remain admin-only.
+RewriteRule ^static/uploads/(.+)$ index.php [QSA,L]
+
+# Keep application source, secrets, and writable data out of public HTTP access.
+RewriteRule ^(php|src|templates|test|private_uploads|\.git)(/|$) - [F,NC,L]
+RewriteRule ^\.env(?:\..*)?$ - [F,NC,L]
+RewriteRule ^(README\.md|\.gitignore)$ - [F,NC,L]
+RewriteRule ^(events|rankings|settings|team_members)\.json(?:\..*)?$ - [F,NC,L]
+RewriteRule ^(team_registrations|event_registrations|registrations)\.csv(?:\..*)?$ - [F,NC,L]
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.php [L]
+RewriteRule ^ index.php [QSA,L]

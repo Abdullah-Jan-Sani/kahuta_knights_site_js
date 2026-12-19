@@ -5,6 +5,7 @@ const BASE_DIR = __DIR__ . '/..';
 const STATIC_DIR = BASE_DIR . '/static';
 const TEMPLATE_DIR = BASE_DIR . '/php/templates';
 const UPLOAD_DIR = STATIC_DIR . '/uploads';
+const PRIVATE_UPLOAD_DIR = BASE_DIR . '/private_uploads';
 const EVENTS_FILE = BASE_DIR . '/events.json';
 const RANKINGS_FILE = BASE_DIR . '/rankings.json';
 const TEAM_MEMBERS_FILE = BASE_DIR . '/team_members.json';
@@ -13,13 +14,26 @@ const TEAM_REGISTRATIONS_FILE = BASE_DIR . '/team_registrations.csv';
 const EVENT_REGISTRATIONS_FILE = BASE_DIR . '/event_registrations.csv';
 const ONSPOT_ENTRY_FEE = 500;
 
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('kahuta_knights');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
-if (!is_dir(UPLOAD_DIR)) {
-    mkdir(UPLOAD_DIR, 0775, true);
+foreach ([UPLOAD_DIR, PRIVATE_UPLOAD_DIR] as $uploadDirectory) {
+    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0775, true) && !is_dir($uploadDirectory)) {
+        throw new RuntimeException('Unable to create upload directory: ' . $uploadDirectory);
+    }
 }
 
 foreach (glob(BASE_DIR . '/.env') ?: [] as $envFile) {
@@ -59,18 +73,41 @@ function flashes(bool $withCategories = true): array
     return $withCategories ? $messages : array_column($messages, 1);
 }
 
-function requireLoginNotNeeded(): void {}
+function csrfToken(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrfField(): string
+{
+    return '<input type="hidden" name="_csrf" value="' . h(csrfToken()) . '">';
+}
+
+function verifyCsrfToken(): void
+{
+    $provided = (string)($_POST['_csrf'] ?? '');
+    $expected = (string)($_SESSION['csrf_token'] ?? '');
+    if ($expected === '' || !hash_equals($expected, $provided)) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo 'Invalid or expired form token. Reload the page and try again.';
+        exit;
+    }
+}
 
 function isAdmin(): bool
 {
     return !empty($_SESSION['admin_authenticated']);
 }
 
-function requireAdmin(): void
+function requireAdmin(string $target = 'events'): void
 {
     if (!isAdmin()) {
         flash('Please log in as admin.', 'error');
-        redirect('/admin/access?target=' . rawurlencode(basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))));
+        redirect('/admin/access?target=' . rawurlencode($target));
     }
 }
 
@@ -83,7 +120,7 @@ function render(string $view, array $data = []): void
     $current_year = (int)date('Y');
     $is_admin = isAdmin();
     ob_start();
-    require TEMPLATE_DIR . '/' . $view;
+    require TEMPLATE_DIR . '/' . basename($view);
     $content = ob_get_clean();
     require TEMPLATE_DIR . '/base.php';
 }
@@ -91,15 +128,21 @@ function render(string $view, array $data = []): void
 function readJsonFile(string $file): array
 {
     if (!is_file($file)) return [];
-    $decoded = json_decode((string)file_get_contents($file), true);
-    return is_array($decoded) ? $decoded : [];
+    $contents = file_get_contents($file);
+    if ($contents === false) throw new RuntimeException('Unable to read application data.');
+    $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+    if (!is_array($decoded)) throw new RuntimeException('Application data must contain a JSON array or object.');
+    return $decoded;
 }
 
 function writeJsonFile(string $file, array $data): void
 {
-    $temporary = $file . '.tmp';
-    file_put_contents($temporary, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", LOCK_EX);
-    rename($temporary, $file);
+    $temporary = $file . '.' . bin2hex(random_bytes(5)) . '.tmp';
+    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+    if (file_put_contents($temporary, $json, LOCK_EX) === false || !rename($temporary, $file)) {
+        if (is_file($temporary)) unlink($temporary);
+        throw new RuntimeException('Unable to save application data.');
+    }
 }
 
 function loadEvents(): array
@@ -210,16 +253,16 @@ function readCsvFile(string $file): array
 {
     if (!is_file($file)) return [];
     $handle = fopen($file, 'r');
-    if (!$handle) return [];
-    $headers = fgetcsv($handle);
+    if (!$handle) throw new RuntimeException('Unable to read registration data.');
+    $headers = fgetcsv($handle, null, ',', '"', '');
     if ($headers === false) {
         fclose($handle);
         return [];
     }
     $rows = [];
-    while (($values = fgetcsv($handle)) !== false) {
+    while (($values = fgetcsv($handle, null, ',', '"', '')) !== false) {
         if (count($values) === 1 && $values[0] === '') continue;
-        $rows[] = array_combine($headers, array_pad($values, count($headers), ''));
+        $rows[] = array_combine($headers, array_slice(array_pad($values, count($headers), ''), 0, count($headers)));
     }
     fclose($handle);
     return $rows;
@@ -227,22 +270,48 @@ function readCsvFile(string $file): array
 
 function writeCsvFile(string $file, array $headers, array $rows): void
 {
-    $temporary = $file . '.tmp';
+    $temporary = $file . '.' . bin2hex(random_bytes(5)) . '.csv.tmp';
     $handle = fopen($temporary, 'w');
-    fputcsv($handle, $headers);
+    if (!$handle) throw new RuntimeException('Unable to write registration data.');
+    if (fputcsv($handle, $headers, ',', '"', '') === false) {
+        fclose($handle);
+        unlink($temporary);
+        throw new RuntimeException('Unable to write registration data.');
+    }
     foreach ($rows as $row) {
-        fputcsv($handle, array_map(static fn(string $header): mixed => $row[$header] ?? '', $headers));
+        if (fputcsv($handle, array_map(static fn(string $header): mixed => $row[$header] ?? '', $headers), ',', '"', '') === false) {
+            fclose($handle);
+            unlink($temporary);
+            throw new RuntimeException('Unable to write registration data.');
+        }
     }
     fclose($handle);
-    rename($temporary, $file);
+    if (!rename($temporary, $file)) {
+        unlink($temporary);
+        throw new RuntimeException('Unable to save registration data.');
+    }
 }
 
 function appendCsvRow(string $file, array $headers, array $row): void
 {
     $exists = is_file($file);
     $handle = fopen($file, 'a');
-    if (!$exists) fputcsv($handle, $headers);
-    fputcsv($handle, $row);
+    if (!$handle) throw new RuntimeException('Unable to save registration data.');
+    if (!flock($handle, LOCK_EX)) {
+        fclose($handle);
+        throw new RuntimeException('Unable to lock registration data for writing.');
+    }
+    if (!$exists && fputcsv($handle, $headers, ',', '"', '') === false) {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+        throw new RuntimeException('Unable to save registration data.');
+    }
+    if (fputcsv($handle, $row, ',', '"', '') === false) {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+        throw new RuntimeException('Unable to save registration data.');
+    }
+    flock($handle, LOCK_UN);
     fclose($handle);
 }
 
@@ -271,6 +340,7 @@ function eventFormFields(?array $event = null): string
     $selectedUpcoming = ($event['status'] ?? 'Upcoming') === 'Upcoming' ? 'selected' : '';
     $selectedCompleted = ($event['status'] ?? '') === 'Completed' ? 'selected' : '';
     return '
+    ' . csrfField() . '
     <div class="form-row">
       <div class="form-group"><label>Event Type</label><select name="event_type"><option value="tournament" ' . $selectedTournament . '>Tournament</option><option value="super_fight" ' . $selectedSuperFight . '>Super Fight</option></select></div>
       <div class="form-group"><label>Status</label><select name="status"><option value="Upcoming" ' . $selectedUpcoming . '>Upcoming</option><option value="Completed" ' . $selectedCompleted . '>Completed</option></select></div>
@@ -293,11 +363,36 @@ function serveStaticFile(string $filename): never
 {
     $target = realpath(STATIC_DIR . '/' . str_replace('/', DIRECTORY_SEPARATOR, $filename));
     $staticRoot = realpath(STATIC_DIR);
-    if ($target === false || $staticRoot === false || !str_starts_with($target, $staticRoot) || !is_file($target)) {
+    if ($target === false || $staticRoot === false || !str_starts_with($target, $staticRoot . DIRECTORY_SEPARATOR) || !is_file($target)) {
         http_response_code(404);
         header('Content-Type: text/plain');
         echo 'Not Found';
         exit;
+    }
+    if (str_starts_with($filename, 'uploads/')) {
+        $basename = basename($filename);
+        $isRegistrationFile = false;
+        foreach (readCsvFile(EVENT_REGISTRATIONS_FILE) as $row) {
+            if (($row['Screenshot File'] ?? '') === $basename) {
+                $isRegistrationFile = true;
+                break;
+            }
+        }
+        if ($isRegistrationFile) {
+            requireAdmin('event_registration');
+        } else {
+            $isPublicPoster = false;
+            foreach (loadEvents() as $event) {
+                if (($event['poster_filename'] ?? '') === $basename) {
+                    $isPublicPoster = true;
+                    break;
+                }
+            }
+            if (!$isPublicPoster) {
+                http_response_code(404);
+                exit;
+            }
+        }
     }
     $extension = strtolower(pathinfo($target, PATHINFO_EXTENSION));
     $types = [
@@ -308,6 +403,43 @@ function serveStaticFile(string $filename): never
     ];
     header('Content-Type: ' . ($types[$extension] ?? 'application/octet-stream'));
     header('Cache-Control: public, max-age=3600');
+    if (str_starts_with($filename, 'uploads/')) header('Cache-Control: private, no-store');
+    readfile($target);
+    exit;
+}
+
+function serveAdminUpload(): never
+{
+    requireAdmin('event_registration');
+    $filename = basename((string)($_GET['file'] ?? ''));
+    $knownFile = false;
+    foreach (readCsvFile(EVENT_REGISTRATIONS_FILE) as $row) {
+        if (($row['Screenshot File'] ?? '') === $filename) {
+            $knownFile = true;
+            break;
+        }
+    }
+    if (!$knownFile || $filename === '') {
+        http_response_code(404);
+        exit;
+    }
+    $privatePath = PRIVATE_UPLOAD_DIR . DIRECTORY_SEPARATOR . $filename;
+    $legacyPath = UPLOAD_DIR . DIRECTORY_SEPARATOR . $filename;
+    $target = is_file($privatePath) ? $privatePath : $legacyPath;
+    if (!is_file($target)) {
+        http_response_code(404);
+        exit;
+    }
+    $types = [
+        'pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+        'png' => 'image/png', 'gif' => 'image/gif', 'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xls' => 'application/vnd.ms-excel', 'csv' => 'text/csv',
+    ];
+    $extension = strtolower(pathinfo($target, PATHINFO_EXTENSION));
+    header('Content-Type: ' . ($types[$extension] ?? 'application/octet-stream'));
+    header('Content-Disposition: inline; filename="' . str_replace('"', '', $filename) . '"');
+    header('Cache-Control: private, no-store');
     readfile($target);
     exit;
 }
@@ -319,6 +451,7 @@ function handleAdminAccess(): void
         $password = (string)($_POST['password'] ?? '');
         $configured = getenv('ADMIN_PASSWORD');
         if ($configured !== false && $configured !== '' && hash_equals($configured, $password)) {
+            session_regenerate_id(true);
             $_SESSION['admin_authenticated'] = true;
             redirect(match ($target) {
                 'team', 'admin_team_registration' => '/admin/team_registration',
@@ -344,6 +477,10 @@ function handleRegistrationSubmit(): void
     $back = $formType === 'event' ? '/register-event' : '/register';
     $errors = [];
 
+    if (!in_array($formType, ['team', 'event'], true)) {
+        flash('Invalid registration type.', 'error');
+        redirect('/register');
+    }
     if ($formType === 'event' && registrationIsClosed()) {
         flash('Online registration has closed. On-spot entry is now available.', 'error');
         redirect($back);
@@ -351,6 +488,7 @@ function handleRegistrationSubmit(): void
     if ($fullName === '') $errors[] = 'Full name is required.';
     if ($phone === '') $errors[] = 'Phone number is required.';
     if ($formType === 'team' && $email === '') $errors[] = 'Email is required for team registration.';
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
     if ($formType === 'event') {
         if ($teamName === '') $errors[] = 'Team name is required for event registration.';
         if ($email === '') $errors[] = 'Email is required for event registration.';
@@ -363,11 +501,15 @@ function handleRegistrationSubmit(): void
         $extension = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
         if (!in_array($extension, ['pdf', 'doc', 'docx', 'xls', 'csv', 'jpg', 'jpeg', 'png', 'gif'], true)) {
             $errors[] = 'Screenshot file type not allowed.';
+        } elseif (($file['error'] ?? UPLOAD_ERR_OK) === UPLOAD_ERR_INI_SIZE || ($file['error'] ?? UPLOAD_ERR_OK) === UPLOAD_ERR_FORM_SIZE) {
+            $errors[] = 'The hosting upload limit rejected this screenshot. Try a smaller file.';
         } elseif (($file['size'] ?? 0) > 15 * 1024 * 1024) {
             $errors[] = 'Screenshot exceeds the 15 MB limit.';
         } elseif (($file['error'] ?? UPLOAD_ERR_OK) === UPLOAD_ERR_OK) {
-            $storedFilename = date('Ymd_His') . '_' . secureFilename((string)$file['name']);
-            move_uploaded_file((string)$file['tmp_name'], UPLOAD_DIR . '/' . $storedFilename);
+            $storedFilename = date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '_' . secureFilename((string)$file['name']);
+            if (!move_uploaded_file((string)$file['tmp_name'], PRIVATE_UPLOAD_DIR . '/' . $storedFilename)) {
+                $errors[] = 'Could not save your payment screenshot. Please try again.';
+            }
         } else {
             $errors[] = 'Screenshot upload failed.';
         }
@@ -382,7 +524,9 @@ function handleRegistrationSubmit(): void
     if ($formType === 'team') {
         $headers = ['Timestamp', 'Full Name', 'Phone', 'Email', 'Age', 'Weight', 'Status'];
         appendCsvRow(TEAM_REGISTRATIONS_FILE, $headers, [$timestamp, $fullName, $phone, $email, $age, $weight, 'Pending']);
-        sendAdminRegistrationEmail($fullName, $email, $phone, $age, $weight);
+        if (!sendAdminRegistrationEmail($fullName, $email, $phone, $age, $weight)) {
+            flash('Registration was saved, but the notification email could not be sent.', 'warning');
+        }
     } else {
         $headers = ['Timestamp', 'Full Name', 'Phone', 'Team Name', 'Email', 'Age', 'Weight', 'Screenshot File'];
         appendCsvRow(EVENT_REGISTRATIONS_FILE, $headers, [$timestamp, $fullName, $phone, $teamName, $email, $age, $weight, $storedFilename]);
@@ -391,7 +535,7 @@ function handleRegistrationSubmit(): void
     redirect($back);
 }
 
-function sendAdminRegistrationEmail(string $fullName, string $email, string $phone, string $age, string $weight): void
+function sendAdminRegistrationEmail(string $fullName, string $email, string $phone, string $age, string $weight): bool
 {
     $recipient = getenv('ADMIN_EMAIL') ?: 'abdullahjan.siraj@gmail.com';
     $subject = "New Team Join Request: {$fullName}";
@@ -401,7 +545,7 @@ function sendAdminRegistrationEmail(string $fullName, string $email, string $pho
     $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $base = $protocol . '://' . $host;
     $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    @mail($recipient, $subject, $body . "\nReview: {$base}/admin/team_registration", $headers);
+    return mail($recipient, $subject, $body . "\nReview: {$base}/admin/team_registration", $headers);
 }
 
 function handleRankingCategoryAdd(): void
@@ -492,12 +636,13 @@ function handleRankingRowDelete(): void
 function handleEventAdd(): void
 {
     $event = eventFromPost();
-    $poster = uploadedPoster();
-    if ($poster) $event['poster_filename'] = $poster;
     if (!validEventFromPost($event)) {
         flash('Day, month, year, and title are required.', 'error');
         redirect('/admin/events');
     }
+    if (!posterUploadIsValid()) redirect('/admin/events');
+    $poster = uploadedPoster();
+    if ($poster) $event['poster_filename'] = $poster;
     $events = loadEvents();
     array_unshift($events, $event);
     saveEvents($events);
@@ -535,16 +680,34 @@ function validEventFromPost(array $event): bool
     return $event['day'] !== '' && $event['month'] !== '' && $event['year'] !== '' && $event['title'] !== '';
 }
 
+function posterUploadIsValid(): bool
+{
+    if (empty($_FILES['poster']['name'])) return true;
+    $file = $_FILES['poster'];
+    $extension = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+    if (!in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+        flash('Poster must be an image file (jpg, png, gif, webp).', 'error');
+        return false;
+    }
+    if (($file['size'] ?? 0) > 10 * 1024 * 1024) {
+        flash('Poster exceeds the 10 MB limit.', 'error');
+        return false;
+    }
+    if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+        flash('Poster upload failed. Check the hosting upload limit and try again.', 'error');
+        return false;
+    }
+    return true;
+}
+
 function uploadedPoster(): ?string
 {
     if (empty($_FILES['poster']['name'])) return null;
     $file = $_FILES['poster'];
-    $extension = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
-    if (!in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true) || ($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-        return null;
+    $stored = 'poster_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '_' . secureFilename((string)$file['name']);
+    if (!move_uploaded_file((string)$file['tmp_name'], UPLOAD_DIR . '/' . $stored)) {
+        throw new RuntimeException('Unable to save the uploaded event poster.');
     }
-    $stored = 'poster_' . date('Ymd_His') . '_' . secureFilename((string)$file['name']);
-    move_uploaded_file((string)$file['tmp_name'], UPLOAD_DIR . '/' . $stored);
     return $stored;
 }
 
@@ -557,15 +720,16 @@ function handleEventEdit(): void
         redirect('/admin/events');
     }
     $event = eventFromPost();
-    $poster = uploadedPoster();
-    $event['poster_filename'] = $poster ?: ($events[$index]['poster_filename'] ?? '');
     if (!validEventFromPost($event)) {
         flash('Day, month, year, and title are required.', 'error');
-    } else {
-        $events[$index] = $event;
-        saveEvents($events);
-        flash('Event updated.', 'success');
+        redirect('/admin/events');
     }
+    if (!posterUploadIsValid()) redirect('/admin/events');
+    $poster = uploadedPoster();
+    $event['poster_filename'] = $poster ?: ($events[$index]['poster_filename'] ?? '');
+    $events[$index] = $event;
+    saveEvents($events);
+    flash('Event updated.', 'success');
     redirect('/admin/events');
 }
 
@@ -619,8 +783,8 @@ function renderAdminRegistrations(string $type): void
 
 function handleTeamRegistrationAction(): void
 {
-    $index = (int)($_POST['row_index'] ?? $_GET['row_index'] ?? -1);
-    $action = (string)($_POST['action'] ?? $_GET['action'] ?? '');
+    $index = (int)($_POST['row_index'] ?? -1);
+    $action = (string)($_POST['action'] ?? '');
     $rows = readCsvFile(TEAM_REGISTRATIONS_FILE);
     if (!isset($rows[$index])) {
         flash('Team registration not found.', 'error');
@@ -655,11 +819,13 @@ function handleTeamRegistrationAction(): void
         flash('Invalid action.', 'error');
     }
     writeCsvFile(TEAM_REGISTRATIONS_FILE, ['Timestamp', 'Full Name', 'Phone', 'Email', 'Age', 'Weight', 'Status'], $rows);
-    if ($email !== '' && in_array($action, ['approve', 'reject', 'waiting_list'], true)) {
+    if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && in_array($action, ['approve', 'reject', 'waiting_list'], true)) {
         $subject = 'Update on your Kahuta Knights Application';
         $body = "Hello {$name},\n\nYour application status has been updated to: {$row['Status']}.\n";
         $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-        @mail($email, $subject, $body, $headers);
+        if (!mail($email, $subject, $body, $headers)) {
+            flash('Status was saved, but the applicant email could not be sent.', 'warning');
+        }
     }
     redirect('/admin/team_registration');
 }

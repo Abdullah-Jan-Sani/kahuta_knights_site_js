@@ -7,6 +7,18 @@ $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = rtrim($path, '/') ?: '/';
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    header('Strict-Transport-Security: max-age=31536000');
+}
+
+if ($method === 'POST') {
+    verifyCsrfToken();
+}
+
 if ($method === 'GET' && preg_match('#^/static/(.+)$#', $path, $matches)) {
     serveStaticFile($matches[1]);
 }
@@ -14,7 +26,6 @@ if ($method === 'GET' && preg_match('#^/static/(.+)$#', $path, $matches)) {
 try {
     switch ($method . ' ' . $path) {
         case 'GET /':
-            requireLoginNotNeeded();
             $events = loadEvents();
             $nearest = findNearestTournament($events);
             $countdownDate = $nearest ? parseEventDate((string)($nearest['day'] ?? ''), (string)($nearest['month'] ?? ''), (string)($nearest['year'] ?? '')) : null;
@@ -90,7 +101,9 @@ try {
             handleAdminAccess();
             break;
 
-        case 'GET /admin/logout':
+        case 'POST /admin/logout':
+            $_SESSION = [];
+            session_regenerate_id(true);
             session_destroy();
             redirect('/');
             break;
@@ -175,14 +188,13 @@ try {
             handleTeamRegistrationAction();
             break;
 
-        case 'GET /admin/team_registration/email_action':
-            requireAdmin();
-            handleTeamRegistrationAction();
-            break;
-
         case 'GET /admin/event_registration':
             requireAdmin();
             renderAdminRegistrations('event');
+            break;
+
+        case 'GET /admin/upload':
+            serveAdminUpload();
             break;
 
         case 'GET /manifest.json':

@@ -542,6 +542,23 @@ img { max-width: 100%; display: block; }
   min-width: 220px;
 }
 
+.admin-logout-form {
+  margin: 12px auto;
+}
+
+.admin-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  color: var(--gold-bright);
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
 .admin-nav-buttons {
   display: flex;
   gap: 16px;

@@ -6,7 +6,7 @@
     <a href="/admin/rankings" class="btn btn-ghost">Manage Rankings</a>
     <a href="/admin/events" class="btn btn-ghost">Manage Events</a>
   </div>
-  <p><a href="/admin/logout" class="admin-logout-btn">Log out</a></p>
+  <form action="/admin/logout" method="POST" class="admin-logout-form"><?= csrfField() ?><button type="submit" class="admin-logout-btn">Log out</button></form>
 </section>
 <section class="section">
 <?php foreach (flashes() as [$category, $message]): ?><div class="flash <?= h($category) ?>"><?= h($message) ?></div><?php endforeach; ?>
@@ -20,7 +20,7 @@
 <?php foreach ($columns as $column): ?>
   <td>
     <?php if ($column === 'Screenshot File' && !empty($row[$column])): ?>
-      <a class="btn btn-ghost" href="/static/uploads/<?= h($row[$column]) ?>" target="_blank" rel="noopener">View</a>
+      <a class="btn btn-ghost" href="/admin/upload?file=<?= rawurlencode((string)$row[$column]) ?>" target="_blank" rel="noopener">View</a>
     <?php else: ?><?= h($row[$column] ?? '') ?><?php endif; ?>
   </td>
 <?php endforeach; ?>
@@ -28,6 +28,7 @@
 <td>
   <?php foreach (['approve' => 'Approve', 'waiting_list' => 'Waiting List', 'reject' => 'Reject'] as $action => $label): ?>
   <form action="/admin/team_registration/action" method="POST" style="display:inline">
+    <?= csrfField() ?>
     <input type="hidden" name="row_index" value="<?= $index ?>"><input type="hidden" name="action" value="<?= h($action) ?>">
     <button type="submit" class="btn"><?= h($label) ?></button>
   </form>
