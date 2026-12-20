@@ -10,7 +10,7 @@ RewriteRule ^static/uploads/(.+)$ index.php [QSA,L]
 RewriteRule ^(php|src|templates|test|private_uploads|\.git)(/|$) - [F,NC,L]
 RewriteRule ^\.env(?:\..*)?$ - [F,NC,L]
 RewriteRule ^(README\.md|\.gitignore)$ - [F,NC,L]
-RewriteRule ^(events|rankings|settings|team_members|athlete_profiles)\.json(?:\..*)?$ - [F,NC,L]
+RewriteRule ^(events|rankings|settings|team_members|athlete_profiles|athlete_login_tokens)\.json(?:\..*)?$ - [F,NC,L]
 RewriteRule ^(team_registrations|event_registrations|registrations)\.csv(?:\..*)?$ - [F,NC,L]
 
 RewriteCond %{REQUEST_FILENAME} !-f

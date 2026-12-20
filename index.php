@@ -6,7 +6,11 @@ require_once __DIR__ . '/php/bootstrap.php';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = rtrim($path, '/') ?: '/';
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
-if ($method === 'GET' && preg_match('#^/athlete/([a-z0-9-]+)$#', $path, $matches)) {
+if (
+    $method === 'GET'
+    && preg_match('#^/athlete/([a-z0-9-]+)$#', $path, $matches)
+    && !in_array($matches[1], ['access', 'edit', 'verify', 'logout'], true)
+) {
     $_GET['slug'] = $matches[1];
     $path = '/athlete-profile';
 }
@@ -83,6 +87,57 @@ try {
                 'og_description' => 'Athlete profile, rankings, record, and highlights for ' . $profile['name'] . '.',
             ]);
             break;
+
+        case 'GET /athlete/access':
+            if (isAthleteAuthenticated()) redirect('/athlete/edit');
+            render('athlete_access.php', [
+                'active' => 'athlete',
+                'page_title' => 'Athlete Sign In | Kahuta Knights',
+            ]);
+            break;
+
+        case 'POST /athlete/access':
+            requestAthleteMagicLink();
+            break;
+
+        case 'GET /athlete/verify':
+            $token = trim((string)($_GET['token'] ?? ''));
+            if (!athleteMagicTokenIsValid($token)) {
+                flash('That sign-in link is invalid or has expired. Request a new one.', 'error');
+                redirect('/athlete/access');
+            }
+            render('athlete_verify.php', [
+                'active' => 'athlete',
+                'token' => $token,
+                'page_title' => 'Confirm Athlete Sign In | Kahuta Knights',
+            ]);
+            break;
+
+        case 'POST /athlete/verify':
+            completeAthleteMagicLink();
+            break;
+
+        case 'GET /athlete/edit':
+            $slug = requireAthleteProfile();
+            $profile = athleteProfileData($slug);
+            render('athlete_edit.php', [
+                'active' => 'athlete',
+                'profile' => $profile,
+                'edit_values' => athleteProfileEditValues($slug),
+                'page_title' => 'Edit My Athlete Profile | Kahuta Knights',
+            ]);
+            break;
+
+        case 'POST /athlete/edit':
+            $slug = requireAthleteProfile();
+            saveAthleteSelfServiceProfile($slug);
+            break;
+
+        case 'POST /athlete/logout':
+            unset($_SESSION['athlete_slug'], $_SESSION['athlete_authenticated_at']);
+            session_regenerate_id(true);
+            flash('You have signed out of your athlete profile.', 'success');
+            redirect('/athlete/access');
 
         case 'GET /pass':
             $match = findEventRegistrationByPass(trim((string)($_GET['token'] ?? '')));

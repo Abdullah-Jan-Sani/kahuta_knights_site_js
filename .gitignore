@@ -6,6 +6,8 @@ private_uploads/*
 team_registrations.csv
 event_registrations.csv
 registrations.csv
+athlete_profiles.json
+athlete_login_tokens.json*
 
 # Environment and secret files
 .env

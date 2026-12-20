@@ -28,6 +28,11 @@
       <div class="athlete-hero-actions">
         <a class="athlete-action-primary" href="#rankings">Explore rankings <span aria-hidden="true">↘</span></a>
         <a class="athlete-action-secondary" href="#highlights">View highlights <span aria-hidden="true">↗</span></a>
+        <?php if (isAthleteAuthenticated($profile['slug'])): ?>
+          <a class="athlete-admin-link" href="/athlete/edit">Edit my profile</a>
+        <?php else: ?>
+          <a class="athlete-admin-link" href="/athlete/access">Athlete sign in</a>
+        <?php endif; ?>
         <?php if (isAdmin()): ?><a class="athlete-admin-link" href="/admin/athlete?slug=<?= rawurlencode($profile['slug']) ?>">Edit profile</a><?php endif; ?>
       </div>
     </div>

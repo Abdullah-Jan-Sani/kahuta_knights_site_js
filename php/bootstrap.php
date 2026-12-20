@@ -13,6 +13,7 @@ const ATHLETE_PROFILES_FILE = BASE_DIR . '/athlete_profiles.json';
 const SETTINGS_FILE = BASE_DIR . '/settings.json';
 const TEAM_REGISTRATIONS_FILE = BASE_DIR . '/team_registrations.csv';
 const EVENT_REGISTRATIONS_FILE = BASE_DIR . '/event_registrations.csv';
+const ATHLETE_LOGIN_TOKENS_FILE = BASE_DIR . '/athlete_login_tokens.json';
 const ONSPOT_ENTRY_FEE = 500;
 
 ini_set('display_errors', '0');
@@ -138,6 +139,48 @@ function requireAdmin(string $target = 'events'): void
     }
 }
 
+function isAthleteAuthenticated(?string $slug = null): bool
+{
+    $authenticatedSlug = (string)($_SESSION['athlete_slug'] ?? '');
+    return $authenticatedSlug !== '' && ($slug === null || hash_equals($authenticatedSlug, $slug));
+}
+
+function requireAthleteProfile(): string
+{
+    $slug = (string)($_SESSION['athlete_slug'] ?? '');
+    if ($slug === '' || !athleteProfileData($slug)) {
+        unset($_SESSION['athlete_slug'], $_SESSION['athlete_authenticated_at']);
+        flash('Please sign in using your athlete email link.', 'error');
+        redirect('/athlete/access');
+    }
+    return $slug;
+}
+
+function updateAthleteLoginStore(callable $update): mixed
+{
+    $lock = fopen(ATHLETE_LOGIN_TOKENS_FILE . '.lock', 'c');
+    if (!$lock) throw new RuntimeException('Unable to access athlete sign-in storage.');
+    if (!flock($lock, LOCK_EX)) {
+        fclose($lock);
+        throw new RuntimeException('Unable to lock athlete sign-in storage.');
+    }
+
+    try {
+        $store = readJsonFile(ATHLETE_LOGIN_TOKENS_FILE);
+        if (!is_array($store['tokens'] ?? null)) $store['tokens'] = [];
+        if (!is_array($store['requests'] ?? null)) $store['requests'] = [];
+        $updated = $update($store);
+        if (!is_array($updated) || !isset($updated['store']) || !array_key_exists('result', $updated)) {
+            throw new RuntimeException('Invalid athlete sign-in storage update.');
+        }
+        writeJsonFile(ATHLETE_LOGIN_TOKENS_FILE, $updated['store']);
+        return $updated['result'];
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
 function render(string $view, array $data = []): void
 {
     extract($data, EXTR_SKIP);
@@ -158,6 +201,29 @@ function siteBaseUrl(): string
     $protocol = $https || $forwardedProto === 'https' ? 'https' : 'http';
     $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
     return $protocol . '://' . $host;
+}
+
+function athleteSignInBaseUrl(): ?string
+{
+    $configuredUrl = trim(envValue('SITE_URL'));
+    if ($configuredUrl === '' || filter_var($configuredUrl, FILTER_VALIDATE_URL) === false) return null;
+    $parts = parse_url($configuredUrl);
+    if (
+        !is_array($parts)
+        || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
+        || empty($parts['host'])
+        || isset($parts['user'])
+        || isset($parts['pass'])
+        || isset($parts['query'])
+        || isset($parts['fragment'])
+        || !in_array((string)($parts['path'] ?? ''), ['', '/'], true)
+    ) {
+        return null;
+    }
+
+    $host = strtolower((string)$parts['host']);
+    $port = isset($parts['port']) ? ':' . (int)$parts['port'] : '';
+    return 'https://' . $host . $port;
 }
 
 function readJsonFile(string $file): array
@@ -346,6 +412,136 @@ function saveAthleteProfile(string $slug, array $profile): void
     $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
     $profiles[$slug] = $profile;
     writeJsonFile(ATHLETE_PROFILES_FILE, $profiles);
+}
+
+function athleteAccountEmail(string $slug): string
+{
+    $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
+    $profile = is_array($profiles[$slug] ?? null) ? $profiles[$slug] : [];
+    return strtolower(trim((string)($profile['account_email'] ?? '')));
+}
+
+function athleteProfileEditValues(string $slug): array
+{
+    $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
+    $saved = is_array($profiles[$slug] ?? null) ? $profiles[$slug] : [];
+    $profile = athleteProfileData($slug);
+    if (!$profile) return [];
+    return [
+        'preferred_style' => (string)($saved['preferred_style'] ?? ''),
+        'weight_class_history' => is_array($saved['weight_class_history'] ?? null)
+            ? array_values(array_filter($saved['weight_class_history'], 'is_string'))
+            : $profile['weight_class_history'],
+        'highlights' => is_array($saved['highlights'] ?? null) ? $saved['highlights'] : [],
+    ];
+}
+
+function athleteSlugForAccountEmail(string $email): ?string
+{
+    if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) return null;
+    foreach (readJsonFile(ATHLETE_PROFILES_FILE) as $slug => $profile) {
+        if (
+            is_array($profile)
+            && strcasecmp(trim((string)($profile['account_email'] ?? '')), $email) === 0
+            && athleteProfileData((string)$slug)
+        ) {
+            return (string)$slug;
+        }
+    }
+    return null;
+}
+
+function athleteMagicTokenIsValid(string $token): bool
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return false;
+    $tokenHash = hash('sha256', $token);
+    $entry = updateAthleteLoginStore(static function (array $store) use ($tokenHash): array {
+        $tokenEntry = $store['tokens'][$tokenHash] ?? null;
+        $valid = is_array($tokenEntry)
+            && (int)($tokenEntry['expires_at'] ?? 0) > time()
+            && is_string($tokenEntry['slug'] ?? null);
+        return ['store' => $store, 'result' => $valid ? $tokenEntry['slug'] : null];
+    });
+    return is_string($entry) && athleteProfileData($entry) !== null;
+}
+
+function requestAthleteMagicLink(): void
+{
+    $siteUrl = athleteSignInBaseUrl();
+    if ($siteUrl === null) {
+        error_log('Athlete sign-in requires a valid HTTPS SITE_URL in .env.');
+        flash('Athlete sign-in is not configured yet. Please contact Kahuta Knights.', 'error');
+        redirect('/athlete/access');
+    }
+
+    $email = strtolower(trim((string)($_POST['email'] ?? '')));
+    $slug = athleteSlugForAccountEmail($email);
+    $requestKey = hash(
+        'sha256',
+        $email . '|' . (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown')
+    );
+    $now = time();
+    $issued = updateAthleteLoginStore(static function (array $store) use ($requestKey, $slug, $now): array {
+        foreach ($store['tokens'] as $hash => $entry) {
+            if (!is_array($entry) || (int)($entry['expires_at'] ?? 0) <= $now) unset($store['tokens'][$hash]);
+        }
+        foreach ($store['requests'] as $key => $requestedAt) {
+            if (!is_numeric($requestedAt) || (int)$requestedAt <= $now - 86400) unset($store['requests'][$key]);
+        }
+
+        $lastRequest = (int)($store['requests'][$requestKey] ?? 0);
+        if ($lastRequest > $now - 60) {
+            return ['store' => $store, 'result' => null];
+        }
+        $store['requests'][$requestKey] = $now;
+        if ($slug === null) return ['store' => $store, 'result' => null];
+
+        foreach ($store['tokens'] as $hash => $entry) {
+            if (($entry['slug'] ?? '') === $slug) unset($store['tokens'][$hash]);
+        }
+        $token = bin2hex(random_bytes(32));
+        $store['tokens'][hash('sha256', $token)] = [
+            'slug' => $slug,
+            'expires_at' => $now + 900,
+        ];
+        return ['store' => $store, 'result' => $token];
+    });
+
+    if (is_string($issued)) {
+        $url = $siteUrl . '/athlete/verify?token=' . rawurlencode($issued);
+        $body = "Use this secure link to access your Kahuta Knights athlete profile:\n\n"
+            . $url . "\n\nThis link expires in 15 minutes and can only be used once. "
+            . "If you did not request it, you can ignore this email.";
+        $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+        $sent = mail($email, 'Your Kahuta Knights Athlete Sign-In Link', $body, $headers);
+        if (!$sent) {
+            $tokenHash = hash('sha256', $issued);
+            updateAthleteLoginStore(static function (array $store) use ($tokenHash): array {
+                unset($store['tokens'][$tokenHash]);
+                return ['store' => $store, 'result' => true];
+            });
+            error_log('Unable to send athlete sign-in email.');
+        }
+    }
+
+    flash('If this email belongs to an athlete account, a sign-in link has been sent. Links expire in 15 minutes; wait one minute before requesting another.', 'success');
+    redirect('/athlete/access');
+}
+
+function consumeAthleteMagicLink(string $token): ?string
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return null;
+    $tokenHash = hash('sha256', $token);
+    return updateAthleteLoginStore(static function (array $store) use ($tokenHash): array {
+        $entry = $store['tokens'][$tokenHash] ?? null;
+        unset($store['tokens'][$tokenHash]);
+        $slug = is_array($entry)
+            && (int)($entry['expires_at'] ?? 0) > time()
+            && is_string($entry['slug'] ?? null)
+            ? $entry['slug']
+            : null;
+        return ['store' => $store, 'result' => $slug];
+    });
 }
 
 function saveTeamMembers(array $members): void
@@ -1098,6 +1294,89 @@ function handleEventCheckIn(): void
     redirect('/admin/check-in?token=' . rawurlencode($token));
 }
 
+function completeAthleteMagicLink(): void
+{
+    $slug = consumeAthleteMagicLink(trim((string)($_POST['token'] ?? '')));
+    if ($slug === null || !athleteProfileData($slug)) {
+        flash('That sign-in link is invalid or has expired. Request a new one.', 'error');
+        redirect('/athlete/access');
+    }
+
+    session_regenerate_id(true);
+    $_SESSION['athlete_slug'] = $slug;
+    $_SESSION['athlete_authenticated_at'] = time();
+    flash('You are signed in to your athlete profile.', 'success');
+    redirect('/athlete/edit');
+}
+
+function saveAthleteSelfServiceProfile(string $slug): void
+{
+    $profilePage = athleteProfileData($slug);
+    if (!$profilePage) {
+        unset($_SESSION['athlete_slug'], $_SESSION['athlete_authenticated_at']);
+        flash('Athlete profile not found. Please sign in again.', 'error');
+        redirect('/athlete/access');
+    }
+
+    $style = trim((string)($_POST['preferred_style'] ?? ''));
+    if (!in_array($style, ['', 'Hook', 'Top Roll', 'Press', 'Other'], true)) {
+        flash('Choose a valid preferred style.', 'error');
+        redirect('/athlete/edit');
+    }
+
+    $readLines = static function (string $input): array {
+        return array_values(array_filter(
+            array_map('trim', preg_split('/\r\n|\r|\n/', $input) ?: []),
+            static fn(string $line): bool => $line !== ''
+        ));
+    };
+    $history = $readLines((string)($_POST['weight_class_history'] ?? ''));
+    if (count($history) > 20) {
+        flash('Weight class history is limited to 20 lines.', 'error');
+        redirect('/athlete/edit');
+    }
+    foreach ($history as $item) {
+        if (strlen($item) > 80) {
+            flash('Each weight class entry must be 80 characters or fewer.', 'error');
+            redirect('/athlete/edit');
+        }
+    }
+
+    $highlights = [];
+    $highlightLines = $readLines((string)($_POST['highlights'] ?? ''));
+    if (count($highlightLines) > 15) {
+        flash('Highlights are limited to 15 links.', 'error');
+        redirect('/athlete/edit');
+    }
+    foreach ($highlightLines as $line) {
+        $parts = array_map('trim', explode('|', $line, 2));
+        $scheme = count($parts) === 2 ? strtolower((string)parse_url($parts[1], PHP_URL_SCHEME)) : '';
+        if (
+            count($parts) !== 2
+            || $parts[0] === ''
+            || strlen($parts[0]) > 100
+            || strlen($parts[1]) > 2048
+            || !filter_var($parts[1], FILTER_VALIDATE_URL)
+            || !in_array($scheme, ['http', 'https'], true)
+        ) {
+            flash('Enter each highlight as Label | https://video-link.', 'error');
+            redirect('/athlete/edit');
+        }
+        $highlights[] = ['label' => $parts[0], 'url' => $parts[1]];
+    }
+
+    $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
+    $saved = is_array($profiles[$slug] ?? null) ? $profiles[$slug] : [];
+    $saved['name'] = $profilePage['name'];
+    $saved['preferred_style'] = $style;
+    $saved['weight_class_history'] = $history;
+    $saved['highlights'] = $highlights;
+    $profiles[$slug] = $saved;
+    writeJsonFile(ATHLETE_PROFILES_FILE, $profiles);
+    flash('Your profile updates have been saved.', 'success');
+    redirect('/athlete/' . rawurlencode($slug));
+}
+
 function saveAthleteProfileFromPost(): void
 {
     $slug = (string)($_POST['slug'] ?? '');
@@ -1121,6 +1400,24 @@ function saveAthleteProfileFromPost(): void
         redirect('/admin/athlete?slug=' . rawurlencode($slug));
     }
 
+    $accountEmail = strtolower(trim((string)($_POST['account_email'] ?? '')));
+    if ($accountEmail !== '' && (strlen($accountEmail) > 254 || !filter_var($accountEmail, FILTER_VALIDATE_EMAIL))) {
+        flash('Enter a valid athlete account email or leave it blank.', 'error');
+        redirect('/admin/athlete?slug=' . rawurlencode($slug));
+    }
+    if ($accountEmail !== '') {
+        foreach (readJsonFile(ATHLETE_PROFILES_FILE) as $otherSlug => $otherProfile) {
+            if (
+                (string)$otherSlug !== $slug
+                && is_array($otherProfile)
+                && strcasecmp(trim((string)($otherProfile['account_email'] ?? '')), $accountEmail) === 0
+            ) {
+                flash('That email is already assigned to another athlete account.', 'error');
+                redirect('/admin/athlete?slug=' . rawurlencode($slug));
+            }
+        }
+    }
+
     $lines = static function (string $input): array {
         return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $input) ?: []), static fn(string $line): bool => $line !== ''));
     };
@@ -1136,6 +1433,7 @@ function saveAthleteProfileFromPost(): void
     $history = $lines((string)($_POST['weight_class_history'] ?? ''));
     $profile = [
         'name' => $profilePage['name'],
+        'account_email' => $accountEmail,
         'wins' => $winsInput === '' ? null : (int)$winsInput,
         'losses' => $lossesInput === '' ? null : (int)$lossesInput,
         'preferred_style' => $style,

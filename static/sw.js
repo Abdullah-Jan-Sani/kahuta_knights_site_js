@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kahuta-knights-v1';
+const CACHE_NAME = 'kahuta-knights-v2';
 const CORE_ASSETS = [
   '/',
   '/static/css/style.css',
@@ -30,6 +30,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/')))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match('/')))
   );
 });
