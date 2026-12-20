@@ -1447,6 +1447,15 @@ function saveAthleteSelfServiceProfile(string $slug): void
         redirect('/team');
     }
 
+    $winsInput = trim((string)($_POST['wins'] ?? ''));
+    $lossesInput = trim((string)($_POST['losses'] ?? ''));
+    foreach (['Wins' => $winsInput, 'Losses' => $lossesInput] as $label => $value) {
+        if ($value !== '' && (!ctype_digit($value) || (int)$value > 10000)) {
+            flash($label . ' must be a whole number or blank.', 'error');
+            redirect('/athlete/edit');
+        }
+    }
+
     $style = trim((string)($_POST['preferred_style'] ?? ''));
     if (!in_array($style, ['', 'Hook', 'Top Roll', 'Press', 'Other'], true)) {
         flash('Choose a valid preferred style.', 'error');
@@ -1471,6 +1480,7 @@ function saveAthleteSelfServiceProfile(string $slug): void
         }
     }
 
+    $placements = $readLines((string)($_POST['placements'] ?? ''));
     $highlights = [];
     $highlightLines = $readLines((string)($_POST['highlights'] ?? ''));
     if (count($highlightLines) > 15) {
@@ -1497,8 +1507,11 @@ function saveAthleteSelfServiceProfile(string $slug): void
     $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
     $saved = athleteProfileRecordForSlug($slug, $profiles);
     $saved['name'] = $profilePage['name'];
+    $saved['wins'] = $winsInput === '' ? null : (int)$winsInput;
+    $saved['losses'] = $lossesInput === '' ? null : (int)$lossesInput;
     $saved['preferred_style'] = $style;
     $saved['weight_class_history'] = $history;
+    $saved['placements'] = $placements;
     $saved['highlights'] = $highlights;
     saveAthleteProfile($slug, $saved);
     flash('Your profile updates have been saved.', 'success');
