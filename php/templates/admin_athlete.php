@@ -1,5 +1,5 @@
 <section class="page-hero admin-page-hero">
-  <h1>Edit Athlete Profile</h1><p><?= h($profile['name']) ?> · Assign an account email to enable secure athlete self-service.</p>
+  <h1>Edit Athlete Profile</h1><p><?= h($profile['name']) ?> · Manage profile details and athlete sign-in credentials.</p>
   <div class="admin-nav-buttons"><a href="/admin/rankings" class="btn btn-ghost">Manage Rankings</a><a href="/admin/event_registration" class="btn btn-ghost">Event Registrations</a></div>
   <form action="/admin/logout" method="POST" class="admin-logout-form"><?= csrfField() ?><button type="submit" class="admin-logout-btn">Log out</button></form>
 </section>
@@ -7,8 +7,14 @@
   <?php foreach (flashes() as [$category, $message]): ?><div class="flash <?= h($category) ?>"><?= h($message) ?></div><?php endforeach; ?>
   <form class="form-card" action="/admin/athlete" method="POST">
     <?= csrfField() ?><input type="hidden" name="slug" value="<?= h($profile['slug']) ?>">
-    <label>Athlete account email <span class="field-help">Assign a unique email so this athlete can request a private sign-in link.</span>
-      <input type="email" name="account_email" maxlength="254" value="<?= h(athleteAccountEmail($profile['slug'])) ?>" placeholder="athlete@example.com">
+    <label>Athlete username <span class="field-help">Use 3-32 letters, numbers, dots, underscores, or hyphens. Leave blank to disable athlete sign-in.</span>
+      <input type="text" name="username" autocomplete="off" minlength="3" maxlength="32" value="<?= h(athleteUsernameForSlug($profile['slug'])) ?>" placeholder="e.g. abdullahjan">
+    </label>
+    <label>Set or reset password <span class="field-help">Use a unique 12-72 character password for this athlete. Leave both password fields blank to keep the current password. Copy a new password before saving and give it to the athlete privately; it is stored as a hash and cannot be viewed later.</span>
+      <input type="password" name="account_password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="New athlete password">
+    </label>
+    <label>Confirm new password
+      <input type="password" name="account_password_confirmation" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Enter the new password again">
     </label>
     <label>Wins <input type="number" name="wins" min="0" max="10000" value="<?= $profile['wins'] === null ? '' : h($profile['wins']) ?>" placeholder="Not recorded"></label>
     <label>Losses <input type="number" name="losses" min="0" max="10000" value="<?= $profile['losses'] === null ? '' : h($profile['losses']) ?>" placeholder="Not recorded"></label>

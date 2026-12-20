@@ -150,7 +150,7 @@ function requireAthleteProfile(): string
     $slug = (string)($_SESSION['athlete_slug'] ?? '');
     if ($slug === '' || !athleteProfileData($slug)) {
         unset($_SESSION['athlete_slug'], $_SESSION['athlete_authenticated_at']);
-        flash('Please sign in using your athlete email link.', 'error');
+        flash('Please sign in with your athlete username and password.', 'error');
         redirect('/athlete/access');
     }
     return $slug;
@@ -169,6 +169,7 @@ function updateAthleteLoginStore(callable $update): mixed
         $store = readJsonFile(ATHLETE_LOGIN_TOKENS_FILE);
         if (!is_array($store['tokens'] ?? null)) $store['tokens'] = [];
         if (!is_array($store['requests'] ?? null)) $store['requests'] = [];
+        if (!is_array($store['login_attempts'] ?? null)) $store['login_attempts'] = [];
         $updated = $update($store);
         if (!is_array($updated) || !isset($updated['store']) || !array_key_exists('result', $updated)) {
             throw new RuntimeException('Invalid athlete sign-in storage update.');
@@ -201,29 +202,6 @@ function siteBaseUrl(): string
     $protocol = $https || $forwardedProto === 'https' ? 'https' : 'http';
     $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
     return $protocol . '://' . $host;
-}
-
-function athleteSignInBaseUrl(): ?string
-{
-    $configuredUrl = trim(envValue('SITE_URL'));
-    if ($configuredUrl === '' || filter_var($configuredUrl, FILTER_VALIDATE_URL) === false) return null;
-    $parts = parse_url($configuredUrl);
-    if (
-        !is_array($parts)
-        || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
-        || empty($parts['host'])
-        || isset($parts['user'])
-        || isset($parts['pass'])
-        || isset($parts['query'])
-        || isset($parts['fragment'])
-        || !in_array((string)($parts['path'] ?? ''), ['', '/'], true)
-    ) {
-        return null;
-    }
-
-    $host = strtolower((string)$parts['host']);
-    $port = isset($parts['port']) ? ':' . (int)$parts['port'] : '';
-    return 'https://' . $host . $port;
 }
 
 function readJsonFile(string $file): array
@@ -414,13 +392,6 @@ function saveAthleteProfile(string $slug, array $profile): void
     writeJsonFile(ATHLETE_PROFILES_FILE, $profiles);
 }
 
-function athleteAccountEmail(string $slug): string
-{
-    $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
-    $profile = is_array($profiles[$slug] ?? null) ? $profiles[$slug] : [];
-    return strtolower(trim((string)($profile['account_email'] ?? '')));
-}
-
 function athleteProfileEditValues(string $slug): array
 {
     $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
@@ -436,111 +407,77 @@ function athleteProfileEditValues(string $slug): array
     ];
 }
 
-function athleteSlugForAccountEmail(string $email): ?string
+function athleteUsernameForSlug(string $slug): string
 {
-    if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) return null;
+    $profile = readJsonFile(ATHLETE_PROFILES_FILE)[$slug] ?? [];
+    return is_array($profile) ? strtolower(trim((string)($profile['username'] ?? ''))) : '';
+}
+
+function athleteCredentialsForUsername(string $username): ?array
+{
     foreach (readJsonFile(ATHLETE_PROFILES_FILE) as $slug => $profile) {
         if (
             is_array($profile)
-            && strcasecmp(trim((string)($profile['account_email'] ?? '')), $email) === 0
+            && strtolower(trim((string)($profile['username'] ?? ''))) === $username
+            && is_string($profile['password_hash'] ?? null)
             && athleteProfileData((string)$slug)
         ) {
-            return (string)$slug;
+            return ['slug' => (string)$slug, 'password_hash' => $profile['password_hash']];
         }
     }
     return null;
 }
 
-function athleteMagicTokenIsValid(string $token): bool
+function authenticateAthleteCredentials(): void
 {
-    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return false;
-    $tokenHash = hash('sha256', $token);
-    $entry = updateAthleteLoginStore(static function (array $store) use ($tokenHash): array {
-        $tokenEntry = $store['tokens'][$tokenHash] ?? null;
-        $valid = is_array($tokenEntry)
-            && (int)($tokenEntry['expires_at'] ?? 0) > time()
-            && is_string($tokenEntry['slug'] ?? null);
-        return ['store' => $store, 'result' => $valid ? $tokenEntry['slug'] : null];
-    });
-    return is_string($entry) && athleteProfileData($entry) !== null;
-}
+    $username = strtolower(trim((string)($_POST['username'] ?? '')));
+    $password = (string)($_POST['password'] ?? '');
+    $validUsername = preg_match('/^[a-z0-9._-]{3,32}$/', $username) === 1;
+    $validPasswordLength = strlen($password) >= 12 && strlen($password) <= 72;
+    $account = $validUsername ? athleteCredentialsForUsername($username) : null;
+    $remoteAddress = substr((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 0, 64);
+    $attemptKey = hash('sha256', substr($username, 0, 64) . '|' . $remoteAddress);
+    $now = time();
 
-function requestAthleteMagicLink(): void
-{
-    $siteUrl = athleteSignInBaseUrl();
-    if ($siteUrl === null) {
-        error_log('Athlete sign-in requires a valid HTTPS SITE_URL in .env.');
-        flash('Athlete sign-in is not configured yet. Please contact Kahuta Knights.', 'error');
+    $slug = updateAthleteLoginStore(static function (array $store) use ($attemptKey, $account, $password, $validUsername, $now): array {
+        foreach ($store['login_attempts'] as $key => $timestamps) {
+            if (!is_array($timestamps)) {
+                unset($store['login_attempts'][$key]);
+                continue;
+            }
+            $recentAttempts = array_values(array_filter(
+                $timestamps,
+                static fn($timestamp): bool => is_numeric($timestamp) && (int)$timestamp > $now - 900
+            ));
+            if ($recentAttempts) $store['login_attempts'][$key] = $recentAttempts;
+            else unset($store['login_attempts'][$key]);
+        }
+
+        $attempts = $store['login_attempts'][$attemptKey] ?? [];
+        if (count($attempts) >= 5) return ['store' => $store, 'result' => null];
+
+        $passwordHash = is_array($account) ? $account['password_hash'] : '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+        $passwordMatches = password_verify(strlen($password) <= 72 ? $password : '', $passwordHash);
+        if ($validUsername && $validPasswordLength && is_array($account) && $passwordMatches) {
+            unset($store['login_attempts'][$attemptKey]);
+            return ['store' => $store, 'result' => $account['slug']];
+        }
+
+        $attempts[] = $now;
+        $store['login_attempts'][$attemptKey] = $attempts;
+        return ['store' => $store, 'result' => null];
+    });
+
+    if (!is_string($slug)) {
+        flash('Username or password is incorrect. Contact an admin if you need your account set up or reset.', 'error');
         redirect('/athlete/access');
     }
 
-    $email = strtolower(trim((string)($_POST['email'] ?? '')));
-    $slug = athleteSlugForAccountEmail($email);
-    $requestKey = hash(
-        'sha256',
-        $email . '|' . (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown')
-    );
-    $now = time();
-    $issued = updateAthleteLoginStore(static function (array $store) use ($requestKey, $slug, $now): array {
-        foreach ($store['tokens'] as $hash => $entry) {
-            if (!is_array($entry) || (int)($entry['expires_at'] ?? 0) <= $now) unset($store['tokens'][$hash]);
-        }
-        foreach ($store['requests'] as $key => $requestedAt) {
-            if (!is_numeric($requestedAt) || (int)$requestedAt <= $now - 86400) unset($store['requests'][$key]);
-        }
-
-        $lastRequest = (int)($store['requests'][$requestKey] ?? 0);
-        if ($lastRequest > $now - 60) {
-            return ['store' => $store, 'result' => null];
-        }
-        $store['requests'][$requestKey] = $now;
-        if ($slug === null) return ['store' => $store, 'result' => null];
-
-        foreach ($store['tokens'] as $hash => $entry) {
-            if (($entry['slug'] ?? '') === $slug) unset($store['tokens'][$hash]);
-        }
-        $token = bin2hex(random_bytes(32));
-        $store['tokens'][hash('sha256', $token)] = [
-            'slug' => $slug,
-            'expires_at' => $now + 900,
-        ];
-        return ['store' => $store, 'result' => $token];
-    });
-
-    if (is_string($issued)) {
-        $url = $siteUrl . '/athlete/verify?token=' . rawurlencode($issued);
-        $body = "Use this secure link to access your Kahuta Knights athlete profile:\n\n"
-            . $url . "\n\nThis link expires in 15 minutes and can only be used once. "
-            . "If you did not request it, you can ignore this email.";
-        $sent = sendConfiguredEmail($email, 'Your Kahuta Knights Athlete Sign-In Link', $body);
-        if (!$sent) {
-            $tokenHash = hash('sha256', $issued);
-            updateAthleteLoginStore(static function (array $store) use ($tokenHash): array {
-                unset($store['tokens'][$tokenHash]);
-                return ['store' => $store, 'result' => true];
-            });
-            error_log('Unable to send athlete sign-in email.');
-        }
-    }
-
-    flash('If this email matches an athlete account, a one-time sign-in link will be sent. Check Spam/Junk; if it does not arrive, ask an admin to verify the account email and email setup.', 'message');
-    redirect('/athlete/access');
-}
-
-function consumeAthleteMagicLink(string $token): ?string
-{
-    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return null;
-    $tokenHash = hash('sha256', $token);
-    return updateAthleteLoginStore(static function (array $store) use ($tokenHash): array {
-        $entry = $store['tokens'][$tokenHash] ?? null;
-        unset($store['tokens'][$tokenHash]);
-        $slug = is_array($entry)
-            && (int)($entry['expires_at'] ?? 0) > time()
-            && is_string($entry['slug'] ?? null)
-            ? $entry['slug']
-            : null;
-        return ['store' => $store, 'result' => $slug];
-    });
+    session_regenerate_id(true);
+    $_SESSION['athlete_slug'] = $slug;
+    $_SESSION['athlete_authenticated_at'] = time();
+    flash('You are signed in to your athlete profile.', 'success');
+    redirect('/athlete/edit');
 }
 
 function saveTeamMembers(array $members): void
@@ -1419,21 +1356,6 @@ function handleEventCheckIn(): void
     redirect('/admin/check-in?token=' . rawurlencode($token));
 }
 
-function completeAthleteMagicLink(): void
-{
-    $slug = consumeAthleteMagicLink(trim((string)($_POST['token'] ?? '')));
-    if ($slug === null || !athleteProfileData($slug)) {
-        flash('That sign-in link is invalid or has expired. Request a new one.', 'error');
-        redirect('/athlete/access');
-    }
-
-    session_regenerate_id(true);
-    $_SESSION['athlete_slug'] = $slug;
-    $_SESSION['athlete_authenticated_at'] = time();
-    flash('You are signed in to your athlete profile.', 'success');
-    redirect('/athlete/edit');
-}
-
 function saveAthleteSelfServiceProfile(string $slug): void
 {
     $profilePage = athleteProfileData($slug);
@@ -1525,22 +1447,42 @@ function saveAthleteProfileFromPost(): void
         redirect('/admin/athlete?slug=' . rawurlencode($slug));
     }
 
-    $accountEmail = strtolower(trim((string)($_POST['account_email'] ?? '')));
-    if ($accountEmail !== '' && (strlen($accountEmail) > 254 || !filter_var($accountEmail, FILTER_VALIDATE_EMAIL))) {
-        flash('Enter a valid athlete account email or leave it blank.', 'error');
+    $storedProfiles = readJsonFile(ATHLETE_PROFILES_FILE);
+    $existingProfile = is_array($storedProfiles[$slug] ?? null) ? $storedProfiles[$slug] : [];
+    $username = strtolower(trim((string)($_POST['username'] ?? '')));
+    $accountPassword = (string)($_POST['account_password'] ?? '');
+    $accountPasswordConfirmation = (string)($_POST['account_password_confirmation'] ?? '');
+    if ($username !== '' && preg_match('/^[a-z0-9._-]{3,32}$/', $username) !== 1) {
+        flash('Username must be 3-32 characters and use only letters, numbers, dots, underscores, or hyphens.', 'error');
         redirect('/admin/athlete?slug=' . rawurlencode($slug));
     }
-    if ($accountEmail !== '') {
-        foreach (readJsonFile(ATHLETE_PROFILES_FILE) as $otherSlug => $otherProfile) {
+    if ($username !== '') {
+        foreach ($storedProfiles as $otherSlug => $otherProfile) {
             if (
                 (string)$otherSlug !== $slug
                 && is_array($otherProfile)
-                && strcasecmp(trim((string)($otherProfile['account_email'] ?? '')), $accountEmail) === 0
+                && strtolower(trim((string)($otherProfile['username'] ?? ''))) === $username
             ) {
-                flash('That email is already assigned to another athlete account.', 'error');
+                flash('That username is already assigned to another athlete.', 'error');
                 redirect('/admin/athlete?slug=' . rawurlencode($slug));
             }
         }
+    }
+    if ($accountPassword !== '' && (strlen($accountPassword) < 12 || strlen($accountPassword) > 72)) {
+        flash('Athlete passwords must be between 12 and 72 characters.', 'error');
+        redirect('/admin/athlete?slug=' . rawurlencode($slug));
+    }
+    if (!hash_equals($accountPassword, $accountPasswordConfirmation)) {
+        flash('The athlete passwords do not match.', 'error');
+        redirect('/admin/athlete?slug=' . rawurlencode($slug));
+    }
+    if ($username !== '' && $accountPassword === '' && empty($existingProfile['password_hash'])) {
+        flash('Set a password when creating an athlete login.', 'error');
+        redirect('/admin/athlete?slug=' . rawurlencode($slug));
+    }
+    if ($username === '' && $accountPassword !== '') {
+        flash('Enter a username before setting an athlete password.', 'error');
+        redirect('/admin/athlete?slug=' . rawurlencode($slug));
     }
 
     $lines = static function (string $input): array {
@@ -1556,18 +1498,35 @@ function saveAthleteProfileFromPost(): void
         $highlights[] = ['label' => $parts[0], 'url' => $parts[1]];
     }
     $history = $lines((string)($_POST['weight_class_history'] ?? ''));
-    $profile = [
+    $profile = array_merge($existingProfile, [
         'name' => $profilePage['name'],
-        'account_email' => $accountEmail,
         'wins' => $winsInput === '' ? null : (int)$winsInput,
         'losses' => $lossesInput === '' ? null : (int)$lossesInput,
         'preferred_style' => $style,
         'weight_class_history' => $history,
         'placements' => $lines((string)($_POST['placements'] ?? '')),
         'highlights' => $highlights,
-    ];
+    ]);
+    if ($username === '') {
+        unset($profile['username'], $profile['password_hash']);
+    } else {
+        $profile['username'] = $username;
+        if ($accountPassword !== '') {
+            $passwordHash = password_hash($accountPassword, PASSWORD_DEFAULT);
+            if (!is_string($passwordHash)) {
+                flash('Unable to secure the athlete password. Please try again.', 'error');
+                redirect('/admin/athlete?slug=' . rawurlencode($slug));
+            }
+            $profile['password_hash'] = $passwordHash;
+        }
+    }
     saveAthleteProfile($slug, $profile);
-    flash('Athlete profile updated.', 'success');
+    flash(
+        $username !== '' && $accountPassword !== ''
+            ? 'Profile and login saved. Give the athlete their username and new password privately.'
+            : ($username !== '' ? 'Profile saved; the existing athlete password was unchanged.' : 'Profile saved; athlete sign-in is disabled.'),
+        'success'
+    );
     redirect('/athlete/' . rawurlencode($slug));
 }
 

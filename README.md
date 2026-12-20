@@ -11,12 +11,11 @@ The site runs on PHP 8.1+ and Apache `mod_rewrite`; it does not need Node.js, Co
    ```ini
    ADMIN_PASSWORD=use-a-long-unique-password
    ADMIN_EMAIL=your-email@example.com
-   SITE_URL=https://kahutaknights.site.je
    GMAIL_USER=your-sending-gmail@gmail.com
    GMAIL_PASSWORD=your-google-app-password
    ```
 
-   Use plain UTF-8 text with one `KEY=value` per line. Use a Google App Password for `GMAIL_PASSWORD`, not your normal account password. When both Gmail settings are configured, PHP sends email through authenticated Gmail SMTP over TLS; otherwise it falls back to the host's `mail()` service. Set `SITE_URL` to your exact public HTTPS domain; athlete sign-in links use this configured origin rather than the incoming Host header. `.env` and the JSON/CSV data files are denied by `.htaccess` for web requests. If login reports the password is not configured, confirm the file is in `htdocs` beside `index.php`, that the name is exactly `.env`, and that PHP can read it.
+   Use plain UTF-8 text with one `KEY=value` per line. Use a Google App Password for `GMAIL_PASSWORD`, not your normal account password. When both Gmail settings are configured, PHP sends email through authenticated Gmail SMTP over TLS; otherwise it falls back to the host's `mail()` service. `.env` and the JSON/CSV data files are denied by `.htaccess` for web requests. If admin login reports the password is not configured, confirm the file is in `htdocs` beside `index.php`, that the name is exactly `.env`, and that PHP can read it.
 4. Ensure PHP can write all JSON data files, including `athlete_profiles.json`, and the `private_uploads/` and `static/uploads/` folders. The app creates upload folders if missing, but the JSON files and site root must be writable for admin changes and CSV registration updates. Upload the included `private_uploads/.htaccess` too.
 5. Test the public pages, admin login, tournament edit, event registration upload, and team application before announcing the site.
 
@@ -38,6 +37,6 @@ Email notifications use Gmail SMTP when `GMAIL_USER` and `GMAIL_PASSWORD` are co
 
 Athlete profiles are available from roster and ranking links. Administrators can add verified records, preferred style, weight-class history, placements, and highlight URLs from each profile. Missing competition records are shown as not recorded; the site does not infer wins or placements.
 
-Athletes use **Athlete Portal** to request a private email sign-in link. First, an admin must open that athlete's profile editor and assign their unique account email. Links expire after 15 minutes, are single-use, and require a confirmation click to avoid being consumed by email security scanners. A one-minute per-email/IP request limit is applied. Signed-in athletes can edit preferred style, weight-class history, and highlight links; admins retain control of official rankings, W/L records, and placements. Test Gmail SMTP delivery on the hosting provider before inviting athletes. PHP must be able to write `athlete_profiles.json` and the token store in the site root; both are blocked from direct web access by `.htaccess`.
+Athletes use **Athlete Portal** to sign in with credentials created by an admin in the athlete profile editor. Usernames are unique; passwords are stored as hashes in `athlete_profiles.json`, never as readable text. Admins must give each athlete their password privately and can reset it by setting a new one; a saved password cannot be viewed again. Sign-in attempts are rate-limited. Signed-in athletes can edit preferred style, weight-class history, and highlight links; admins retain control of official rankings, W/L records, and placements. PHP must be able to write `athlete_profiles.json` and the login-attempt store in the site root; both are blocked from direct web access by `.htaccess`.
 
 Event payment submissions appear under **Event Registrations**. Approving a payment issues a unique private pass link and attempts to email it to the registrant; rejecting a registration sends a status email. Admins can use the pass QR or admin list to record check-in and weigh-in details. The QR library is loaded in the visitor's browser, and only the opaque private pass URL is encoded in the QR.

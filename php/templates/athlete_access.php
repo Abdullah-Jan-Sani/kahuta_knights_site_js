@@ -1,7 +1,7 @@
 <section class="page-hero athlete-portal-hero">
   <span class="eyebrow">Kahuta Knights / Athlete portal</span>
   <h1>Athlete sign in</h1>
-  <p>Get a private, one-time sign-in link to update your profile.</p>
+  <p>Sign in with the username and password provided by your admin.</p>
 </section>
 <section class="athlete-portal-section">
   <?php foreach (flashes() as [$category, $message]): ?><div class="flash <?= h($category) ?>"><?= h($message) ?></div><?php endforeach; ?>
@@ -9,14 +9,16 @@
     <div class="athlete-portal-mark" aria-hidden="true">KK</div>
     <span class="athlete-section-eyebrow">Secure access</span>
     <h2>Your profile. Your story.</h2>
-    <p>Enter the email address linked to your athlete account. We’ll send a sign-in link if it matches an account.</p>
+    <p>Enter the athlete login credentials assigned to you by Kahuta Knights.</p>
     <form class="athlete-portal-form" action="/athlete/access" method="POST">
       <?= csrfField() ?>
-      <label for="athlete-email">Account email</label>
-      <input id="athlete-email" type="email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com">
-      <button class="submit-btn" type="submit">Email me a sign-in link <span aria-hidden="true">→</span></button>
+      <label for="athlete-username">Username</label>
+      <input id="athlete-username" type="text" name="username" autocomplete="username" minlength="3" maxlength="32" required placeholder="Your athlete username">
+      <label for="athlete-password">Password</label>
+      <input id="athlete-password" type="password" name="password" autocomplete="current-password" required placeholder="Your password">
+      <button class="submit-btn" type="submit">Sign in <span aria-hidden="true">→</span></button>
     </form>
-    <p class="athlete-portal-footnote">Links expire after 15 minutes and can only be used once. Ask an admin to connect your email if you don’t have an athlete account yet.</p>
+    <p class="athlete-portal-footnote">Your admin creates or resets your login. Contact them if you have not received your credentials or can’t sign in.</p>
     <a class="athlete-portal-back" href="/team">Back to the team</a>
   </div>
 </section>

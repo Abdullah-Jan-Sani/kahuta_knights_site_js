@@ -97,24 +97,7 @@ try {
             break;
 
         case 'POST /athlete/access':
-            requestAthleteMagicLink();
-            break;
-
-        case 'GET /athlete/verify':
-            $token = trim((string)($_GET['token'] ?? ''));
-            if (!athleteMagicTokenIsValid($token)) {
-                flash('That sign-in link is invalid or has expired. Request a new one.', 'error');
-                redirect('/athlete/access');
-            }
-            render('athlete_verify.php', [
-                'active' => 'athlete',
-                'token' => $token,
-                'page_title' => 'Confirm Athlete Sign In | Kahuta Knights',
-            ]);
-            break;
-
-        case 'POST /athlete/verify':
-            completeAthleteMagicLink();
+            authenticateAthleteCredentials();
             break;
 
         case 'GET /athlete/edit':
