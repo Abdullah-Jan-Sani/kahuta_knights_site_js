@@ -512,8 +512,7 @@ function requestAthleteMagicLink(): void
         $body = "Use this secure link to access your Kahuta Knights athlete profile:\n\n"
             . $url . "\n\nThis link expires in 15 minutes and can only be used once. "
             . "If you did not request it, you can ignore this email.";
-        $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-        $sent = mail($email, 'Your Kahuta Knights Athlete Sign-In Link', $body, $headers);
+        $sent = sendConfiguredEmail($email, 'Your Kahuta Knights Athlete Sign-In Link', $body);
         if (!$sent) {
             $tokenHash = hash('sha256', $issued);
             updateAthleteLoginStore(static function (array $store) use ($tokenHash): array {
@@ -524,7 +523,7 @@ function requestAthleteMagicLink(): void
         }
     }
 
-    flash('If this email belongs to an athlete account, a sign-in link has been sent. Links expire in 15 minutes; wait one minute before requesting another.', 'success');
+    flash('If this email matches an athlete account, a one-time sign-in link will be sent. Check Spam/Junk; if it does not arrive, ask an admin to verify the account email and email setup.', 'message');
     redirect('/athlete/access');
 }
 
@@ -931,6 +930,135 @@ function handleRegistrationSubmit(): void
     redirect($back);
 }
 
+function smtpWriteAll($socket, string $data): void
+{
+    $remaining = $data;
+    while ($remaining !== '') {
+        $written = fwrite($socket, $remaining);
+        if ($written === false || $written === 0) {
+            throw new RuntimeException('SMTP connection closed while sending data.');
+        }
+        $remaining = substr($remaining, $written);
+    }
+}
+
+function smtpReadResponse($socket): array
+{
+    $response = '';
+    do {
+        $line = fgets($socket, 515);
+        if ($line === false) throw new RuntimeException('SMTP server did not return a response.');
+        $response .= $line;
+    } while (strlen($line) >= 4 && $line[3] === '-');
+
+    if (!preg_match('/^(\d{3})[ -]/', $response, $matches)) {
+        throw new RuntimeException('SMTP server returned an invalid response.');
+    }
+    return [(int)$matches[1], $response];
+}
+
+function smtpCommand($socket, string $command, array $acceptedCodes): string
+{
+    smtpWriteAll($socket, $command . "\r\n");
+    [$code, $response] = smtpReadResponse($socket);
+    if (!in_array($code, $acceptedCodes, true)) {
+        throw new RuntimeException('SMTP server rejected a command (response ' . $code . ').');
+    }
+    return $response;
+}
+
+function sendConfiguredEmail(string $recipient, string $subject, string $body): bool
+{
+    if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $subject)) {
+        error_log('Email recipient or subject is invalid.');
+        return false;
+    }
+
+    $username = trim(envValue('GMAIL_USER'));
+    $password = preg_replace('/\s+/', '', envValue('GMAIL_PASSWORD'));
+    if ($username === '' && $password === '') {
+        $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+        $sent = mail($recipient, $subject, $body, $headers);
+        if (!$sent) {
+            error_log('PHP mail() failed; Gmail SMTP settings are not configured.');
+        }
+        return $sent;
+    }
+    if (
+        $username === ''
+        || $password === ''
+        || !filter_var($username, FILTER_VALIDATE_EMAIL)
+    ) {
+        error_log('Gmail SMTP email configuration or address is invalid.');
+        return false;
+    }
+
+    $errorCode = 0;
+    $errorMessage = '';
+    $context = stream_context_create([
+        'ssl' => [
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+            'peer_name' => 'smtp.gmail.com',
+        ],
+    ]);
+    $socket = stream_socket_client(
+        'tcp://smtp.gmail.com:587',
+        $errorCode,
+        $errorMessage,
+        15,
+        STREAM_CLIENT_CONNECT,
+        $context
+    );
+    if (!$socket) {
+        $detail = preg_replace('/[\r\n]+/', ' ', $errorMessage);
+        error_log('Gmail SMTP connection failed (code ' . $errorCode . ')' . ($detail !== '' ? ': ' . $detail : '') . '.');
+        return false;
+    }
+
+    try {
+        stream_set_timeout($socket, 15);
+        [$greetingCode] = smtpReadResponse($socket);
+        if ($greetingCode !== 220) throw new RuntimeException('SMTP greeting failed (response ' . $greetingCode . ').');
+        smtpCommand($socket, 'EHLO kahutaknights.site.je', [250]);
+        smtpCommand($socket, 'STARTTLS', [220]);
+        if (stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT) !== true) {
+            throw new RuntimeException('Unable to establish encrypted SMTP connection.');
+        }
+        smtpCommand($socket, 'EHLO kahutaknights.site.je', [250]);
+        smtpCommand($socket, 'AUTH LOGIN', [334]);
+        smtpCommand($socket, base64_encode($username), [334]);
+        smtpCommand($socket, base64_encode($password), [235]);
+        smtpCommand($socket, 'MAIL FROM:<' . $username . '>', [250]);
+        smtpCommand($socket, 'RCPT TO:<' . $recipient . '>', [250, 251]);
+        smtpCommand($socket, 'DATA', [354]);
+
+        $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+        $normalizedBody = str_replace(["\r\n", "\r"], "\n", $body);
+        $encodedBody = chunk_split(base64_encode($normalizedBody), 76, "\r\n");
+        $message = "From: Kahuta Knights <{$username}>\r\n"
+            . "To: <{$recipient}>\r\n"
+            . "Subject: {$encodedSubject}\r\n"
+            . 'Date: ' . date(DATE_RFC2822) . "\r\n"
+            . "MIME-Version: 1.0\r\n"
+            . "Content-Type: text/plain; charset=UTF-8\r\n"
+            . "Content-Transfer-Encoding: base64\r\n\r\n"
+            . $encodedBody;
+        smtpWriteAll($socket, $message . "\r\n.\r\n");
+        [$deliveryCode] = smtpReadResponse($socket);
+        if ($deliveryCode !== 250) {
+            throw new RuntimeException('SMTP server did not accept the email (response ' . $deliveryCode . ').');
+        }
+        fwrite($socket, "QUIT\r\n");
+        return true;
+    } catch (RuntimeException $exception) {
+        error_log('Gmail SMTP delivery failed: ' . $exception->getMessage());
+        return false;
+    } finally {
+        fclose($socket);
+    }
+}
+
 function sendAdminRegistrationEmail(string $fullName, string $email, string $phone, string $age, string $weight): bool
 {
     $recipient = envValue('ADMIN_EMAIL', 'abdullahjan.siraj@gmail.com');
@@ -940,8 +1068,7 @@ function sendAdminRegistrationEmail(string $fullName, string $email, string $pho
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $base = $protocol . '://' . $host;
-    $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    return mail($recipient, $subject, $body . "\nReview: {$base}/admin/team_registration", $headers);
+    return sendConfiguredEmail($recipient, $subject, $body . "\nReview: {$base}/admin/team_registration");
 }
 
 function handleRankingCategoryAdd(): void
@@ -1243,8 +1370,7 @@ function handleEventRegistrationAction(): void
             $body = "Hello {$name},\n\nYour tournament registration is approved.\n"
                 . "Show this digital pass at event check-in:\n{$passUrl}\n\n"
                 . "Keep the link private; it is unique to your registration.";
-            $mailHeaders = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-            if (!mail($email, $subject, $body, $mailHeaders)) {
+            if (!sendConfiguredEmail($email, $subject, $body)) {
                 flash('Approval was saved, but the entry-pass email could not be sent.', 'warning');
             }
         } else {
@@ -1255,8 +1381,7 @@ function handleEventRegistrationAction(): void
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $body = "Hello {$name},\n\nYour Kahuta Knights tournament registration was not approved. "
                 . "Please contact the organizers if you need more information.";
-            $mailHeaders = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-            if (!mail($email, 'Update on your Kahuta Knights Tournament Registration', $body, $mailHeaders)) {
+            if (!sendConfiguredEmail($email, 'Update on your Kahuta Knights Tournament Registration', $body)) {
                 flash('Rejection was saved, but the notification email could not be sent.', 'warning');
             }
         }
@@ -1487,8 +1612,7 @@ function handleTeamRegistrationAction(): void
     if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && in_array($action, ['approve', 'reject', 'waiting_list'], true)) {
         $subject = 'Update on your Kahuta Knights Application';
         $body = "Hello {$name},\n\nYour application status has been updated to: {$row['Status']}.\n";
-        $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-        if (!mail($email, $subject, $body, $headers)) {
+        if (!sendConfiguredEmail($email, $subject, $body)) {
             flash('Status was saved, but the applicant email could not be sent.', 'warning');
         }
     }
