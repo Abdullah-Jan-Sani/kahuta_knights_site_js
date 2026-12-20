@@ -307,21 +307,57 @@ function athleteSlug(string $name): string
     return trim((string)$slug, '-') ?: 'athlete';
 }
 
+function isTeamMemberName(string $name): bool
+{
+    $slug = athleteSlug($name);
+    foreach (loadTeamMembers() as $member) {
+        if (empty($member['name'])) continue;
+        $memberSlug = athleteSlug((string)$member['name']);
+        if (
+            strcasecmp(trim($name), trim((string)$member['name'])) === 0
+            || $memberSlug === $slug
+            || str_starts_with($memberSlug, $slug . '-')
+            || str_starts_with($slug, $memberSlug . '-')
+            || str_contains($memberSlug, '-' . $slug)
+            || str_contains($slug, '-' . $memberSlug)
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function teamMemberSlugForName(string $name): ?string
+{
+    foreach (loadTeamMembers() as $member) {
+        if (empty($member['name'])) continue;
+        $memberName = (string)$member['name'];
+        $memberSlug = athleteSlug($memberName);
+        $slug = athleteSlug($name);
+        if (
+            strcasecmp(trim($name), trim($memberName)) === 0
+            || $memberSlug === $slug
+            || str_starts_with($memberSlug, $slug . '-')
+            || str_starts_with($slug, $memberSlug . '-')
+            || str_contains($memberSlug, '-' . $slug)
+            || str_contains($slug, '-' . $memberSlug)
+        ) {
+            return $memberSlug;
+        }
+    }
+    return null;
+}
+
 function athleteNames(): array
 {
     $names = [];
     foreach (loadTeamMembers() as $member) {
         if (!empty($member['name'])) $names[athleteSlug((string)$member['name'])] = (string)$member['name'];
     }
-    foreach (loadRankings() as $category) {
-        foreach (['rows', 'left_rows'] as $side) {
-            foreach ($category[$side] ?? [] as $row) {
-                if (!empty($row['name'])) $names[athleteSlug((string)$row['name'])] = (string)$row['name'];
-            }
-        }
-    }
     foreach (readJsonFile(ATHLETE_PROFILES_FILE) as $slug => $profile) {
-        if (!empty($profile['name'])) $names[(string)$slug] = (string)$profile['name'];
+        if (!empty($profile['name']) && isTeamMemberName((string)$profile['name'])) {
+            $names[(string)$slug] = (string)$profile['name'];
+        }
     }
     return $names;
 }
@@ -433,7 +469,7 @@ function authenticateAthleteCredentials(): void
     $username = strtolower(trim((string)($_POST['username'] ?? '')));
     $password = (string)($_POST['password'] ?? '');
     $validUsername = preg_match('/^[a-z0-9._-]{3,32}$/', $username) === 1;
-    $validPasswordLength = strlen($password) >= 12 && strlen($password) <= 72;
+    $validPasswordLength = strlen($password) >= 6 && strlen($password) <= 72;
     $account = $validUsername ? athleteCredentialsForUsername($username) : null;
     $remoteAddress = substr((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 0, 64);
     $attemptKey = hash('sha256', substr($username, 0, 64) . '|' . $remoteAddress);
@@ -1468,8 +1504,8 @@ function saveAthleteProfileFromPost(): void
             }
         }
     }
-    if ($accountPassword !== '' && (strlen($accountPassword) < 12 || strlen($accountPassword) > 72)) {
-        flash('Athlete passwords must be between 12 and 72 characters.', 'error');
+    if ($accountPassword !== '' && (strlen($accountPassword) < 6 || strlen($accountPassword) > 72)) {
+        flash('Athlete passwords must be between 6 and 72 characters.', 'error');
         redirect('/admin/athlete?slug=' . rawurlencode($slug));
     }
     if (!hash_equals($accountPassword, $accountPasswordConfirmation)) {

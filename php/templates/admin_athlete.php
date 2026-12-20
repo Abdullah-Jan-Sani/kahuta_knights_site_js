@@ -10,11 +10,11 @@
     <label>Athlete username <span class="field-help">Use 3-32 letters, numbers, dots, underscores, or hyphens. Leave blank to disable athlete sign-in.</span>
       <input type="text" name="username" autocomplete="off" minlength="3" maxlength="32" value="<?= h(athleteUsernameForSlug($profile['slug'])) ?>" placeholder="e.g. abdullahjan">
     </label>
-    <label>Set or reset password <span class="field-help">Use a unique 12-72 character password for this athlete. Leave both password fields blank to keep the current password. Copy a new password before saving and give it to the athlete privately; it is stored as a hash and cannot be viewed later.</span>
-      <input type="password" name="account_password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="New athlete password">
+    <label>Set or reset password <span class="field-help">Use a password of 6-72 characters. Leave both password fields blank to keep the current password. Give the new password to the athlete privately; it is stored as a hash and cannot be viewed later.</span>
+      <input type="password" name="account_password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="New athlete password">
     </label>
     <label>Confirm new password
-      <input type="password" name="account_password_confirmation" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Enter the new password again">
+      <input type="password" name="account_password_confirmation" autocomplete="new-password" minlength="6" maxlength="72" placeholder="Enter the new password again">
     </label>
     <label>Wins <input type="number" name="wins" min="0" max="10000" value="<?= $profile['wins'] === null ? '' : h($profile['wins']) ?>" placeholder="Not recorded"></label>
     <label>Losses <input type="number" name="losses" min="0" max="10000" value="<?= $profile['losses'] === null ? '' : h($profile['losses']) ?>" placeholder="Not recorded"></label>

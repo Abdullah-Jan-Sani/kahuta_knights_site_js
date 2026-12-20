@@ -25,7 +25,12 @@
               <td class="name-col">
                 <?php if (($row['move'] ?? 'none') === 'up'): ?><span class="rank-arrow up-arrow">▲</span><?php endif; ?>
                 <?php if (($row['move'] ?? 'none') === 'down'): ?><span class="rank-arrow down-arrow">▼</span><?php endif; ?>
-                <a class="wrestler-name" href="/athlete/<?= rawurlencode(athleteSlug((string)$row['name'])) ?>"><?= h($row['name']) ?></a>
+                <?php $teamMemberSlug = teamMemberSlugForName((string)($row['name'] ?? '')); ?>
+                <?php if ($teamMemberSlug !== null): ?>
+                  <a class="wrestler-name" href="/athlete/<?= rawurlencode($teamMemberSlug) ?>"><?= h($row['name']) ?></a>
+                <?php else: ?>
+                  <span class="wrestler-name"><?= h($row['name']) ?></span>
+                <?php endif; ?>
               </td>
             </tr>
           <?php endforeach; ?>

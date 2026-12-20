@@ -33,7 +33,6 @@
       <a href="/events" class="<?= $active === 'events' ? 'active' : '' ?>">Events</a>
       <a href="/rankings" class="<?= $active === 'rankings' ? 'active' : '' ?>">Rankings</a>
       <a href="/team" class="<?= $active === 'team' ? 'active' : '' ?>">Team Members</a>
-      <a href="<?= isAthleteAuthenticated() ? '/athlete/edit' : '/athlete/access' ?>" class="<?= $active === 'athlete' ? 'active' : '' ?>"><?= isAthleteAuthenticated() ? 'My Profile' : 'Athlete Portal' ?></a>
       <a href="/contact" class="<?= $active === 'contact' ? 'active' : '' ?>">Contact</a>
     </nav>
   </header>
