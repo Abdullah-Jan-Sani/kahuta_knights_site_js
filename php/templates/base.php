@@ -1,3 +1,4 @@
+<?php $styleVersion = is_file(STATIC_DIR . '/css/style.css') ? (string)filemtime(STATIC_DIR . '/css/style.css') : '1'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/style.css?v=<?= h($styleVersion) ?>">
   <link rel="icon" type="image/png" href="/static/images/KahutaKnights.png">
 </head>
 <body>

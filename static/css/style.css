@@ -2372,3 +2372,1051 @@ img {
     padding: 10px;
   }
 }
+
+.athlete-profile-page {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 48px;
+}
+
+.athlete-breadcrumb {
+  display: flex;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 22px 30px 12px;
+  gap: 11px;
+  align-items: center;
+  color: rgba(240, 230, 200, 0.48);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.athlete-breadcrumb a {
+  color: var(--gold-bright);
+  text-decoration: none;
+}
+
+.athlete-breadcrumb a:hover {
+  color: #fff0b0;
+}
+
+.athlete-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  align-items: center;
+  gap: 12px;
+  max-width: 1280px;
+  min-height: 570px;
+  margin: 0 auto;
+  padding: 58px 68px 74px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 75% 42%, rgba(212, 175, 55, 0.16), transparent 34%),
+    radial-gradient(ellipse at 7% 100%, rgba(130, 88, 10, 0.14), transparent 38%),
+    linear-gradient(115deg, rgba(10, 10, 11, 0.98) 0%, rgba(16, 15, 13, 0.97) 48%, rgba(10, 10, 10, 0.94) 100%);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.48), inset 0 0 70px rgba(0, 0, 0, 0.48);
+}
+
+.athlete-hero::before,
+.athlete-hero::after {
+  position: absolute;
+  z-index: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.athlete-hero::before {
+  inset: 0;
+  opacity: 0.22;
+  background: repeating-linear-gradient(130deg, transparent 0 56px, rgba(245, 207, 91, 0.11) 57px, transparent 58px 112px);
+  mask-image: linear-gradient(90deg, transparent 20%, #000 100%);
+}
+
+.athlete-hero::after {
+  top: 0;
+  bottom: 0;
+  left: 56%;
+  width: 1px;
+  background: linear-gradient(transparent, rgba(245, 207, 91, 0.24), transparent);
+  transform: rotate(17deg) scaleY(1.5);
+}
+
+.athlete-hero-texture {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.12;
+  background-image: url("../images/bg.png");
+  background-position: center;
+  background-size: cover;
+  filter: grayscale(1) contrast(1.2);
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(90deg, transparent 28%, #000);
+}
+
+.athlete-hero-copy,
+.athlete-portrait-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+.athlete-hero-copy {
+  padding-bottom: 10px;
+  animation: athlete-arrive 0.75s ease-out both;
+}
+
+.athlete-kicker {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--gold-bright);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.athlete-kicker-mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(245, 207, 91, 0.62);
+  border-radius: 50%;
+  color: #17120a;
+  background: var(--gold-bright);
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+.athlete-kicker-line {
+  width: 46px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--gold-bright), transparent);
+}
+
+.athlete-hero h1 {
+  max-width: 700px;
+  margin: 24px 0 8px;
+  color: #f5e7bb;
+  font-family: var(--font-display);
+  font-size: clamp(42px, 6vw, 78px);
+  font-weight: 900;
+  letter-spacing: 0.015em;
+  line-height: 1.02;
+  text-shadow: 0 8px 36px rgba(0, 0, 0, 0.85), 0 0 42px rgba(212, 175, 55, 0.18);
+  text-wrap: balance;
+}
+
+.athlete-hero-subtitle {
+  margin: 14px 0 28px;
+  color: rgba(240, 230, 200, 0.7);
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.athlete-hero-subtitle span {
+  margin: 0 7px;
+  color: var(--gold-bright);
+}
+
+.athlete-identity-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.athlete-identity-tag {
+  display: grid;
+  min-width: 150px;
+  gap: 6px;
+  padding: 12px 15px;
+  border: 1px solid rgba(245, 207, 91, 0.2);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.athlete-identity-tag > span {
+  color: rgba(240, 230, 200, 0.48);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.athlete-identity-tag strong {
+  color: #f3e7c2;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.athlete-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 11px;
+  margin-top: 30px;
+}
+
+.athlete-action-primary,
+.athlete-action-secondary,
+.athlete-admin-link {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 17px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.athlete-action-primary {
+  border: 1px solid var(--gold-bright);
+  color: #17120a;
+  background: var(--gold-bright);
+}
+
+.athlete-action-primary:hover {
+  transform: translateY(-2px);
+  background: #ffe28a;
+}
+
+.athlete-action-secondary,
+.athlete-admin-link {
+  border: 1px solid rgba(245, 207, 91, 0.38);
+  color: #f1e4be;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.athlete-action-secondary:hover,
+.athlete-admin-link:hover {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: rgba(245, 207, 91, 0.08);
+}
+
+.athlete-portrait-wrap {
+  display: flex;
+  min-height: 425px;
+  align-items: center;
+  justify-content: center;
+  animation: athlete-arrive 0.9s 0.08s ease-out both;
+}
+
+.athlete-portrait-halo {
+  position: absolute;
+  width: min(94%, 390px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(245, 207, 91, 0.3);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(245, 207, 91, 0.15), rgba(212, 175, 55, 0.03) 48%, transparent 69%),
+    repeating-radial-gradient(circle, transparent 0 57px, rgba(245, 207, 91, 0.08) 58px, transparent 59px 82px);
+  box-shadow: 0 0 80px rgba(212, 175, 55, 0.16), inset 0 0 55px rgba(212, 175, 55, 0.08);
+}
+
+.athlete-profile-photo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(82%, 330px);
+  height: 395px;
+  max-width: none;
+  align-self: end;
+  border: 1px solid rgba(245, 207, 91, 0.78);
+  border-radius: 47% 47% 5px 5px;
+  object-fit: cover;
+  object-position: center 22%;
+  background: linear-gradient(145deg, #614b17, #17130b 70%);
+  box-shadow: 0 0 0 8px rgba(212, 175, 55, 0.045), 0 24px 55px rgba(0, 0, 0, 0.62);
+  -webkit-mask-image: linear-gradient(#000 80%, transparent 100%);
+  mask-image: linear-gradient(#000 80%, transparent 100%);
+}
+
+.athlete-profile-placeholder {
+  display: grid;
+  place-items: center;
+  color: #f8df98;
+  font-family: var(--font-display);
+  font-size: 100px;
+}
+
+.athlete-portrait-caption {
+  position: absolute;
+  z-index: 2;
+  right: 2%;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 207, 91, 0.3);
+  color: #efe3c1;
+  background: rgba(10, 10, 10, 0.84);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.athlete-caption-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  box-shadow: 0 0 10px var(--gold-bright);
+}
+
+.athlete-caption-divider {
+  width: 1px;
+  height: 12px;
+  background: rgba(245, 207, 91, 0.45);
+}
+
+.athlete-portrait-watermark {
+  position: absolute;
+  right: 7%;
+  bottom: 13%;
+  color: rgba(245, 207, 91, 0.075);
+  font-family: var(--font-display);
+  font-size: clamp(35px, 5vw, 68px);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  transform: rotate(-90deg) translateX(50%);
+  transform-origin: right bottom;
+}
+
+.athlete-hero-footer {
+  position: absolute;
+  right: 28px;
+  bottom: 0;
+  left: 28px;
+  z-index: 2;
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(245, 207, 91, 0.17);
+  color: rgba(240, 230, 200, 0.55);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.athlete-hero-footer i {
+  padding: 0 4px;
+  color: var(--gold-bright);
+  font-style: normal;
+}
+
+.athlete-profile-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 60px 30px 30px;
+}
+
+.athlete-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.athlete-section-eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--gold-bright);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.athlete-section-heading h2,
+.athlete-panel-heading h2,
+.athlete-highlights-copy h2 {
+  margin: 0;
+  color: #f4e9cb;
+  font-family: var(--font-display);
+  font-size: clamp(23px, 3vw, 34px);
+  font-weight: 700;
+}
+
+.athlete-section-heading > p {
+  margin: 0 0 3px;
+  color: rgba(240, 230, 200, 0.52);
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.athlete-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.athlete-stat-card {
+  position: relative;
+  display: flex;
+  min-height: 140px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 19px 20px 16px;
+  overflow: hidden;
+  border: 1px solid rgba(245, 207, 91, 0.17);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(25, 24, 21, 0.95), rgba(12, 12, 12, 0.97));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+}
+
+.athlete-stat-card::after {
+  position: absolute;
+  right: -25px;
+  bottom: -50px;
+  width: 95px;
+  height: 95px;
+  border: 1px solid rgba(245, 207, 91, 0.12);
+  border-radius: 50%;
+  content: "";
+}
+
+.athlete-stat-featured {
+  border-color: rgba(245, 207, 91, 0.45);
+  background: linear-gradient(145deg, rgba(88, 66, 15, 0.48), rgba(17, 15, 10, 0.97));
+}
+
+.athlete-stat-label {
+  color: rgba(240, 230, 200, 0.55);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.athlete-stat-card strong {
+  color: #f4e9cb;
+  font-family: var(--font-display);
+  font-size: 37px;
+  line-height: 1;
+}
+
+.athlete-stat-foot {
+  color: rgba(240, 230, 200, 0.49);
+  font-size: 10px;
+}
+
+.athlete-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.athlete-panel {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid rgba(245, 207, 91, 0.17);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(20, 20, 18, 0.96), rgba(12, 12, 12, 0.98));
+}
+
+.athlete-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 22px;
+}
+
+.athlete-panel-number {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid rgba(245, 207, 91, 0.35);
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+  font-size: 12px;
+}
+
+.athlete-panel-heading .athlete-section-eyebrow {
+  margin-bottom: 4px;
+}
+
+.athlete-panel-heading h2 {
+  font-size: 20px;
+}
+
+.athlete-ranking-list {
+  display: grid;
+  gap: 8px;
+}
+
+.athlete-ranking-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  min-height: 68px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 13px;
+  border: 1px solid rgba(245, 207, 91, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.athlete-ranking-hand {
+  display: grid;
+  gap: 2px;
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.athlete-ranking-hand small,
+.athlete-ranking-place small {
+  color: rgba(240, 230, 200, 0.42);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+}
+
+.athlete-ranking-hand.left {
+  color: #d7c6ff;
+}
+
+.athlete-ranking-class {
+  overflow: hidden;
+  color: #e5dfce;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.athlete-ranking-place {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  color: #f4e9cb;
+  font-family: var(--font-display);
+  font-size: 21px;
+}
+
+.athlete-panel-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+  color: var(--gold-bright);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.athlete-panel-link:hover {
+  color: #fff0b0;
+}
+
+.athlete-empty-state {
+  margin: 0;
+  padding: 15px;
+  border-left: 2px solid rgba(245, 207, 91, 0.45);
+  color: rgba(240, 230, 200, 0.55);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.athlete-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.athlete-history-chip {
+  padding: 9px 12px;
+  border: 1px solid rgba(245, 207, 91, 0.3);
+  color: #efdfb4;
+  background: rgba(212, 175, 55, 0.07);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.athlete-panel-divider {
+  height: 1px;
+  margin: 23px 0;
+  background: linear-gradient(90deg, rgba(245, 207, 91, 0.4), transparent);
+}
+
+.athlete-subpanel-heading {
+  margin-bottom: 15px;
+}
+
+.athlete-placement-list {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.athlete-placement-list li {
+  padding: 10px 12px;
+  border-left: 2px solid var(--gold-dim);
+  color: #e5dfce;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 12px;
+}
+
+.athlete-highlights-panel {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.7fr) minmax(0, 1.3fr);
+  gap: 24px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 25px 27px;
+  border: 1px solid rgba(245, 207, 91, 0.28);
+  border-radius: 5px;
+  background:
+    radial-gradient(ellipse at 0 50%, rgba(212, 175, 55, 0.13), transparent 48%),
+    rgba(15, 15, 14, 0.96);
+}
+
+.athlete-highlights-copy h2 {
+  font-size: 24px;
+}
+
+.athlete-highlights-copy p {
+  margin: 8px 0 0;
+  color: rgba(240, 230, 200, 0.52);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.athlete-highlight-list {
+  display: grid;
+  gap: 7px;
+}
+
+.athlete-highlight-link {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 20px;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border: 1px solid rgba(245, 207, 91, 0.15);
+  color: #eee5cf;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+  text-decoration: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.athlete-highlight-link:hover {
+  border-color: rgba(245, 207, 91, 0.6);
+  background: rgba(212, 175, 55, 0.08);
+}
+
+.athlete-highlight-play {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(245, 207, 91, 0.48);
+  border-radius: 50%;
+  color: var(--gold-bright);
+  font-size: 9px;
+}
+
+.athlete-highlight-arrow {
+  color: var(--gold-bright);
+  text-align: right;
+}
+
+.athlete-highlight-empty {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px dashed rgba(245, 207, 91, 0.23);
+  color: rgba(240, 230, 200, 0.52);
+}
+
+.athlete-highlight-empty > span {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 50%;
+  color: #17120a;
+  background: var(--gold-bright);
+  font-size: 9px;
+}
+
+.athlete-highlight-empty p {
+  margin: 0;
+  font-size: 11px;
+}
+
+.athlete-profile-signoff {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 25px;
+  padding: 16px 3px 0;
+  border-top: 1px solid rgba(245, 207, 91, 0.14);
+}
+
+.athlete-profile-signoff > span {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid rgba(245, 207, 91, 0.42);
+  border-radius: 50%;
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+  font-size: 11px;
+}
+
+.athlete-profile-signoff p {
+  margin: 0;
+  color: rgba(240, 230, 200, 0.7);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.athlete-profile-signoff p span {
+  color: rgba(240, 230, 200, 0.42);
+}
+
+.athlete-profile-signoff > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--gold-bright);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+@keyframes athlete-arrive {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 900px) {
+  .athlete-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 0.78fr);
+    min-height: 520px;
+    padding-right: 38px;
+    padding-left: 38px;
+  }
+
+  .athlete-portrait-wrap {
+    min-height: 380px;
+  }
+
+  .athlete-profile-photo {
+    height: 350px;
+  }
+
+  .athlete-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .athlete-profile-page {
+    padding-bottom: 22px;
+  }
+
+  .athlete-breadcrumb {
+    padding: 15px 19px 10px;
+    font-size: 9px;
+  }
+
+  .athlete-hero {
+    display: block;
+    min-height: 550px;
+    margin: 0 12px;
+    padding: 28px 22px 68px;
+    border-radius: 14px;
+    background:
+      linear-gradient(180deg, rgba(8, 8, 9, 0.1) 0%, rgba(8, 8, 9, 0.28) 25%, rgba(8, 8, 9, 0.94) 62%, #0c0c0c 100%),
+      radial-gradient(ellipse at 73% 18%, rgba(212, 175, 55, 0.27), transparent 44%),
+      #0d0d0d;
+  }
+
+  .athlete-hero::before {
+    opacity: 0.15;
+    mask-image: linear-gradient(180deg, #000, transparent 85%);
+  }
+
+  .athlete-hero::after {
+    display: none;
+  }
+
+  .athlete-hero-texture {
+    opacity: 0.1;
+    mask-image: linear-gradient(180deg, #000, transparent 68%);
+  }
+
+  .athlete-hero-copy {
+    position: relative;
+    z-index: 3;
+    padding-top: 235px;
+  }
+
+  .athlete-kicker {
+    font-size: 8px;
+    letter-spacing: 0.16em;
+  }
+
+  .athlete-kicker-mark {
+    width: 25px;
+    height: 25px;
+    font-size: 9px;
+  }
+
+  .athlete-kicker-line {
+    width: 24px;
+  }
+
+  .athlete-hero h1 {
+    margin-top: 14px;
+    font-size: clamp(37px, 11vw, 56px);
+    line-height: 1;
+  }
+
+  .athlete-hero-subtitle {
+    margin: 10px 0 17px;
+    font-size: 10px;
+  }
+
+  .athlete-identity-tags {
+    gap: 7px;
+  }
+
+  .athlete-identity-tag {
+    min-width: 0;
+    flex: 1 1 130px;
+    gap: 5px;
+    padding: 9px 10px;
+  }
+
+  .athlete-identity-tag > span {
+    font-size: 7px;
+  }
+
+  .athlete-identity-tag strong {
+    font-size: 11px;
+  }
+
+  .athlete-hero-actions {
+    gap: 7px;
+    margin-top: 17px;
+  }
+
+  .athlete-action-primary,
+  .athlete-action-secondary,
+  .athlete-admin-link {
+    min-height: 40px;
+    gap: 8px;
+    padding: 0 10px;
+    font-size: 8px;
+    letter-spacing: 0.05em;
+  }
+
+  .athlete-portrait-wrap {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    display: block;
+    min-height: 0;
+    height: 310px;
+    pointer-events: none;
+  }
+
+  .athlete-portrait-halo {
+    top: -94px;
+    right: -95px;
+    width: 340px;
+  }
+
+  .athlete-profile-photo {
+    position: absolute;
+    top: 5px;
+    right: -5px;
+    width: min(69%, 290px);
+    height: 325px;
+    border-radius: 0 0 5px 45%;
+    object-position: center 17%;
+    -webkit-mask-image: linear-gradient(180deg, #000 63%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 63%, transparent 100%);
+  }
+
+  .athlete-profile-placeholder {
+    font-size: 70px;
+  }
+
+  .athlete-portrait-caption {
+    top: 190px;
+    right: 8px;
+    bottom: auto;
+    gap: 6px;
+    padding: 8px;
+    font-size: 6px;
+  }
+
+  .athlete-portrait-watermark {
+    display: none;
+  }
+
+  .athlete-hero-footer {
+    right: 16px;
+    left: 16px;
+    min-height: 38px;
+    gap: 8px;
+    font-size: 7px;
+    letter-spacing: 0.08em;
+  }
+
+  .athlete-hero-footer > span:last-child {
+    text-align: right;
+  }
+
+  .athlete-profile-content {
+    padding: 42px 16px 22px;
+  }
+
+  .athlete-section-heading {
+    display: block;
+    margin-bottom: 17px;
+  }
+
+  .athlete-section-heading > p {
+    margin-top: 8px;
+    font-size: 10px;
+    text-align: left;
+  }
+
+  .athlete-stat-grid {
+    gap: 8px;
+  }
+
+  .athlete-stat-card {
+    min-height: 116px;
+    padding: 14px 13px 12px;
+  }
+
+  .athlete-stat-label {
+    font-size: 7px;
+    letter-spacing: 0.12em;
+  }
+
+  .athlete-stat-card strong {
+    font-size: 31px;
+  }
+
+  .athlete-stat-foot {
+    font-size: 9px;
+  }
+
+  .athlete-detail-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin-top: 9px;
+  }
+
+  .athlete-panel {
+    padding: 18px 15px;
+  }
+
+  .athlete-panel-heading {
+    margin-bottom: 16px;
+  }
+
+  .athlete-panel-heading h2 {
+    font-size: 18px;
+  }
+
+  .athlete-ranking-row {
+    grid-template-columns: 59px minmax(0, 1fr) auto;
+    min-height: 60px;
+    gap: 8px;
+    padding: 8px 9px;
+  }
+
+  .athlete-ranking-class {
+    font-size: 10px;
+  }
+
+  .athlete-highlights-panel {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-top: 9px;
+    padding: 19px 15px;
+  }
+
+  .athlete-highlights-copy h2 {
+    font-size: 21px;
+  }
+
+  .athlete-profile-signoff {
+    gap: 9px;
+  }
+
+  .athlete-profile-signoff > a {
+    gap: 4px;
+    font-size: 8px;
+    letter-spacing: 0.03em;
+  }
+}
+
+@media (max-width: 370px) {
+  .athlete-hero {
+    min-height: 575px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .athlete-hero-copy {
+    padding-top: 230px;
+  }
+
+  .athlete-action-primary,
+  .athlete-action-secondary,
+  .athlete-admin-link {
+    padding: 0 8px;
+    font-size: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .athlete-hero-copy,
+  .athlete-portrait-wrap {
+    animation: none;
+  }
+}
