@@ -1527,7 +1527,7 @@ function saveAthleteProfileFromPost(): void
             : ($username !== '' ? 'Profile saved; the existing athlete password was unchanged.' : 'Profile saved; athlete sign-in is disabled.'),
         'success'
     );
-    redirect('/athlete/' . rawurlencode($slug));
+    redirect('/admin/athlete?slug=' . rawurlencode($slug));
 }
 
 function handleTeamRegistrationAction(): void
