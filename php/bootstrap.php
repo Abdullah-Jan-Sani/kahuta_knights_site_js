@@ -151,7 +151,7 @@ function requireAthleteProfile(): string
     if ($slug === '' || !athleteProfileData($slug)) {
         unset($_SESSION['athlete_slug'], $_SESSION['athlete_authenticated_at']);
         flash('Please sign in with your athlete username and password.', 'error');
-        redirect('/athlete/access');
+        redirect('/team');
     }
     return $slug;
 }
@@ -348,6 +348,26 @@ function teamMemberSlugForName(string $name): ?string
     return null;
 }
 
+function athleteProfileRecordForSlug(string $slug, array $profiles): array
+{
+    $saved = [];
+    foreach ($profiles as $storedSlug => $profile) {
+        if (
+            (string)$storedSlug !== $slug
+            && is_array($profile)
+            && !empty($profile['name'])
+            && teamMemberSlugForName((string)$profile['name']) === $slug
+        ) {
+            $saved = array_merge($saved, $profile);
+        }
+    }
+
+    return array_merge(
+        $saved,
+        is_array($profiles[$slug] ?? null) ? $profiles[$slug] : []
+    );
+}
+
 function athleteNames(): array
 {
     $names = [];
@@ -368,7 +388,7 @@ function athleteProfileData(string $slug): ?array
     if (!isset($names[$slug])) return null;
     $name = $names[$slug];
     $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
-    $saved = $profiles[$slug] ?? [];
+    $saved = athleteProfileRecordForSlug($slug, $profiles);
     $member = null;
     foreach (loadTeamMembers() as $candidate) {
         if (strcasecmp((string)($candidate['name'] ?? ''), $name) === 0) {
@@ -424,6 +444,16 @@ function athleteProfileData(string $slug): ?array
 function saveAthleteProfile(string $slug, array $profile): void
 {
     $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
+    foreach ($profiles as $storedSlug => $storedProfile) {
+        if (
+            (string)$storedSlug !== $slug
+            && is_array($storedProfile)
+            && !empty($storedProfile['name'])
+            && teamMemberSlugForName((string)$storedProfile['name']) === $slug
+        ) {
+            unset($profiles[$storedSlug]);
+        }
+    }
     $profiles[$slug] = $profile;
     writeJsonFile(ATHLETE_PROFILES_FILE, $profiles);
 }
@@ -431,7 +461,7 @@ function saveAthleteProfile(string $slug, array $profile): void
 function athleteProfileEditValues(string $slug): array
 {
     $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
-    $saved = is_array($profiles[$slug] ?? null) ? $profiles[$slug] : [];
+    $saved = athleteProfileRecordForSlug($slug, $profiles);
     $profile = athleteProfileData($slug);
     if (!$profile) return [];
     return [
@@ -445,20 +475,24 @@ function athleteProfileEditValues(string $slug): array
 
 function athleteUsernameForSlug(string $slug): string
 {
-    $profile = readJsonFile(ATHLETE_PROFILES_FILE)[$slug] ?? [];
-    return is_array($profile) ? strtolower(trim((string)($profile['username'] ?? ''))) : '';
+    $profile = athleteProfileRecordForSlug($slug, readJsonFile(ATHLETE_PROFILES_FILE));
+    return strtolower(trim((string)($profile['username'] ?? '')));
 }
 
 function athleteCredentialsForUsername(string $username): ?array
 {
     foreach (readJsonFile(ATHLETE_PROFILES_FILE) as $slug => $profile) {
         if (
-            is_array($profile)
-            && strtolower(trim((string)($profile['username'] ?? ''))) === $username
-            && is_string($profile['password_hash'] ?? null)
-            && athleteProfileData((string)$slug)
-        ) {
-            return ['slug' => (string)$slug, 'password_hash' => $profile['password_hash']];
+            !is_array($profile)
+            || strtolower(trim((string)($profile['username'] ?? ''))) !== $username
+            || !is_string($profile['password_hash'] ?? null)
+        ) continue;
+
+        $profileSlug = !empty($profile['name'])
+            ? (teamMemberSlugForName((string)$profile['name']) ?? (string)$slug)
+            : (string)$slug;
+        if (athleteProfileData($profileSlug)) {
+            return ['slug' => $profileSlug, 'password_hash' => $profile['password_hash']];
         }
     }
     return null;
@@ -466,6 +500,12 @@ function athleteCredentialsForUsername(string $username): ?array
 
 function authenticateAthleteCredentials(): void
 {
+    $expectedSlug = trim((string)($_POST['athlete_slug'] ?? ''));
+    if ($expectedSlug === '' || !athleteProfileData($expectedSlug)) {
+        flash('Choose an athlete profile before signing in.', 'error');
+        redirect('/team');
+    }
+
     $username = strtolower(trim((string)($_POST['username'] ?? '')));
     $password = (string)($_POST['password'] ?? '');
     $validUsername = preg_match('/^[a-z0-9._-]{3,32}$/', $username) === 1;
@@ -475,7 +515,7 @@ function authenticateAthleteCredentials(): void
     $attemptKey = hash('sha256', substr($username, 0, 64) . '|' . $remoteAddress);
     $now = time();
 
-    $slug = updateAthleteLoginStore(static function (array $store) use ($attemptKey, $account, $password, $validUsername, $now): array {
+    $slug = updateAthleteLoginStore(static function (array $store) use ($attemptKey, $account, $password, $validUsername, $validPasswordLength, $expectedSlug, $now): array {
         foreach ($store['login_attempts'] as $key => $timestamps) {
             if (!is_array($timestamps)) {
                 unset($store['login_attempts'][$key]);
@@ -494,7 +534,13 @@ function authenticateAthleteCredentials(): void
 
         $passwordHash = is_array($account) ? $account['password_hash'] : '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $passwordMatches = password_verify(strlen($password) <= 72 ? $password : '', $passwordHash);
-        if ($validUsername && $validPasswordLength && is_array($account) && $passwordMatches) {
+        if (
+            $validUsername
+            && $validPasswordLength
+            && is_array($account)
+            && hash_equals($expectedSlug, $account['slug'])
+            && $passwordMatches
+        ) {
             unset($store['login_attempts'][$attemptKey]);
             return ['store' => $store, 'result' => $account['slug']];
         }
@@ -506,7 +552,7 @@ function authenticateAthleteCredentials(): void
 
     if (!is_string($slug)) {
         flash('Username or password is incorrect. Contact an admin if you need your account set up or reset.', 'error');
-        redirect('/athlete/access');
+        redirect('/athlete/access?slug=' . rawurlencode($expectedSlug));
     }
 
     session_regenerate_id(true);
@@ -1398,7 +1444,7 @@ function saveAthleteSelfServiceProfile(string $slug): void
     if (!$profilePage) {
         unset($_SESSION['athlete_slug'], $_SESSION['athlete_authenticated_at']);
         flash('Athlete profile not found. Please sign in again.', 'error');
-        redirect('/athlete/access');
+        redirect('/team');
     }
 
     $style = trim((string)($_POST['preferred_style'] ?? ''));
@@ -1449,13 +1495,12 @@ function saveAthleteSelfServiceProfile(string $slug): void
     }
 
     $profiles = readJsonFile(ATHLETE_PROFILES_FILE);
-    $saved = is_array($profiles[$slug] ?? null) ? $profiles[$slug] : [];
+    $saved = athleteProfileRecordForSlug($slug, $profiles);
     $saved['name'] = $profilePage['name'];
     $saved['preferred_style'] = $style;
     $saved['weight_class_history'] = $history;
     $saved['highlights'] = $highlights;
-    $profiles[$slug] = $saved;
-    writeJsonFile(ATHLETE_PROFILES_FILE, $profiles);
+    saveAthleteProfile($slug, $saved);
     flash('Your profile updates have been saved.', 'success');
     redirect('/athlete/' . rawurlencode($slug));
 }
@@ -1484,7 +1529,7 @@ function saveAthleteProfileFromPost(): void
     }
 
     $storedProfiles = readJsonFile(ATHLETE_PROFILES_FILE);
-    $existingProfile = is_array($storedProfiles[$slug] ?? null) ? $storedProfiles[$slug] : [];
+    $existingProfile = athleteProfileRecordForSlug($slug, $storedProfiles);
     $username = strtolower(trim((string)($_POST['username'] ?? '')));
     $accountPassword = (string)($_POST['account_password'] ?? '');
     $accountPasswordConfirmation = (string)($_POST['account_password_confirmation'] ?? '');
@@ -1497,6 +1542,7 @@ function saveAthleteProfileFromPost(): void
             if (
                 (string)$otherSlug !== $slug
                 && is_array($otherProfile)
+                && teamMemberSlugForName((string)($otherProfile['name'] ?? '')) !== $slug
                 && strtolower(trim((string)($otherProfile['username'] ?? ''))) === $username
             ) {
                 flash('That username is already assigned to another athlete.', 'error');

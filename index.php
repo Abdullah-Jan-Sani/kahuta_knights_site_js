@@ -89,10 +89,18 @@ try {
             break;
 
         case 'GET /athlete/access':
-            if (isAthleteAuthenticated()) redirect('/athlete/edit');
+            $slug = (string)($_GET['slug'] ?? '');
+            $profile = $slug !== '' ? athleteProfileData($slug) : null;
+            if (!$profile) {
+                http_response_code(404);
+                render('not_found.php', ['page_title' => 'Athlete Not Found']);
+                break;
+            }
+            if (isAthleteAuthenticated($slug)) redirect('/athlete/edit');
             render('athlete_access.php', [
-                'active' => 'athlete',
-                'page_title' => 'Athlete Sign In | Kahuta Knights',
+                'active' => 'team',
+                'profile' => $profile,
+                'page_title' => 'Sign In | ' . $profile['name'] . ' | Kahuta Knights',
             ]);
             break;
 
@@ -117,10 +125,13 @@ try {
             break;
 
         case 'POST /athlete/logout':
+            $slug = (string)($_SESSION['athlete_slug'] ?? '');
             unset($_SESSION['athlete_slug'], $_SESSION['athlete_authenticated_at']);
             session_regenerate_id(true);
             flash('You have signed out of your athlete profile.', 'success');
-            redirect('/athlete/access');
+            redirect($slug !== '' && athleteProfileData($slug)
+                ? '/athlete/access?slug=' . rawurlencode($slug)
+                : '/team');
 
         case 'GET /pass':
             $match = findEventRegistrationByPass(trim((string)($_GET['token'] ?? '')));

@@ -31,7 +31,7 @@
         <?php if (isAthleteAuthenticated($profile['slug'])): ?>
           <a class="athlete-admin-link" href="/athlete/edit">Edit my profile</a>
         <?php else: ?>
-          <a class="athlete-admin-link" href="/athlete/access">Athlete sign in</a>
+          <a class="athlete-admin-link" href="/athlete/access?slug=<?= rawurlencode($profile['slug']) ?>">Athlete sign in</a>
         <?php endif; ?>
         <?php if (isAdmin()): ?><a class="athlete-admin-link" href="/admin/athlete?slug=<?= rawurlencode($profile['slug']) ?>">Edit profile</a><?php endif; ?>
       </div>

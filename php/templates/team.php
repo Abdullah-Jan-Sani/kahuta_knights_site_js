@@ -1,3 +1,4 @@
+<?php foreach (flashes() as [$category, $message]): ?><div class="flash <?= h($category) ?>"><?= h($message) ?></div><?php endforeach; ?>
 <section class="page-hero"><h1>Team Members</h1><p>The full Kahuta Knights roster.</p></section>
 <section class="section">
   <div class="team-section-heading"><h2>Core Leadership</h2></div>
