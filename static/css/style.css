@@ -3662,3 +3662,154 @@ img {
     width: 100%;
   }
 }
+
+
+/* ---------- Subtle 3D Motion & Depth ---------- */
+
+.hero {
+  perspective: 1100px;
+}
+
+.hero-content {
+  transform-style: preserve-3d;
+  transition: transform 0.35s var(--ease-out-expo);
+}
+
+.hero-title {
+  transform: translateZ(18px);
+}
+
+.hero-actions {
+  transform: translateZ(12px);
+}
+
+.reveal-3d {
+  opacity: 0;
+  transform: perspective(900px) translateY(22px) rotateX(6deg);
+  transform-origin: center top;
+  transition:
+    opacity 0.65s var(--ease-out-expo),
+    transform 0.65s var(--ease-out-expo);
+}
+
+.reveal-3d.visible {
+  opacity: 1;
+  transform: perspective(900px) translateY(0) rotateX(0deg);
+}
+
+.tilt-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.45s var(--ease-out-expo),
+    box-shadow 0.4s var(--ease-out-expo),
+    border-color 0.35s ease;
+}
+
+.tilt-3d.is-tilting {
+  transition:
+    transform 0.08s linear,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.tilt-3d::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(245, 207, 91, 0.14),
+    transparent 60%
+  );
+  transition: opacity 0.35s ease;
+  z-index: 1;
+}
+
+.tilt-3d.is-tilting::before {
+  opacity: 1;
+}
+
+.tilt-3d .core-photo,
+.tilt-3d .team-photo,
+.tilt-3d .athlete-stat-card strong,
+.tilt-3d .entry-pass-qr-wrap {
+  transform: translateZ(16px);
+}
+
+.tilt-3d h3,
+.tilt-3d .countdown-grid {
+  transform: translateZ(10px);
+}
+
+.countdown-unit {
+  transition:
+    transform 0.35s var(--ease-out-expo),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+
+.countdown-unit:hover {
+  transform: perspective(600px) translateY(-4px) translateZ(10px);
+  border-color: rgba(245, 207, 91, 0.55);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(212, 175, 55, 0.18);
+}
+
+.timeline-card {
+  transition:
+    transform 0.4s var(--ease-out-expo),
+    box-shadow 0.4s var(--ease-out-expo),
+    border-color 0.35s ease;
+}
+
+.timeline-item:hover .timeline-card {
+  transform: perspective(900px) translateZ(8px) rotateY(-1.2deg);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45), 0 0 22px rgba(212, 175, 55, 0.1);
+  border-color: rgba(245, 207, 91, 0.38);
+}
+
+.athlete-portrait-wrap {
+  perspective: 900px;
+}
+
+.athlete-profile-photo {
+  transition: transform 0.5s var(--ease-out-expo), box-shadow 0.45s ease;
+}
+
+.athlete-portrait-wrap:hover .athlete-profile-photo {
+  transform: perspective(900px) rotateY(-4deg) rotateX(2deg) translateZ(12px);
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.55), 0 0 28px rgba(212, 175, 55, 0.22);
+}
+
+.ranking-table tbody tr {
+  transition: transform 0.25s var(--ease-out-expo), background 0.25s ease;
+}
+
+.ranking-table tbody tr:hover {
+  transform: translateX(4px);
+  background: rgba(212, 175, 55, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-3d,
+  .reveal-3d.visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  .tilt-3d,
+  .hero-content,
+  .timeline-item:hover .timeline-card,
+  .athlete-portrait-wrap:hover .athlete-profile-photo,
+  .countdown-unit:hover {
+    transform: none !important;
+  }
+
+  .tilt-3d::before {
+    display: none;
+  }
+}

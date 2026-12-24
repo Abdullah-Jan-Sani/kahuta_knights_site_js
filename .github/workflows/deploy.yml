@@ -25,7 +25,6 @@ jobs:
             **/.git*
             **/.git*/**
             **/.github/**
-            **/.htaccess
             **/.env
             **/node_modules/**
             **/README.md

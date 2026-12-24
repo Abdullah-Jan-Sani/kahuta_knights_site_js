@@ -1,4 +1,7 @@
-<?php $styleVersion = is_file(STATIC_DIR . '/css/style.css') ? (string)filemtime(STATIC_DIR . '/css/style.css') : '1'; ?>
+<?php
+$styleVersion = is_file(STATIC_DIR . '/css/style.css') ? (string)filemtime(STATIC_DIR . '/css/style.css') : '1';
+$motionVersion = is_file(STATIC_DIR . '/js/motion.js') ? (string)filemtime(STATIC_DIR . '/js/motion.js') : '1';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -53,6 +56,7 @@
     <span aria-hidden="true">WA</span><span class="whatsapp-float-text">WhatsApp</span>
   </a>
 
+  <script src="/static/js/motion.js?v=<?= h($motionVersion) ?>" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
